@@ -1973,6 +1973,8 @@ export function findRailAtCartPos(getBlockAt, x, y, z) {
     return best;
 }
 
+export const MINECART_MAX_SPEED = 8.5;
+
 function stepMinecartSubstep({
     x, y, z, vx, vz, yaw = 0,
     rail,
@@ -2006,8 +2008,8 @@ function stepMinecartSubstep({
             if (Math.abs(wishDot) > 0.2) {
                 const wishSign = Math.sign(wishDot);
                 const reversing = Math.abs(tSpeed) > 0.2 && Math.sign(tSpeed) !== wishSign;
-                if (reversing || Math.abs(tSpeed) < 7.5) {
-                    tSpeed += wishSign * (reversing ? 12.0 : 9.0) * stepDt;
+                if (reversing || Math.abs(tSpeed) < 4.5) {
+                    tSpeed += wishSign * (reversing ? 9.0 : 5.5) * stepDt;
                 }
             }
         }
@@ -2024,19 +2026,19 @@ function stepMinecartSubstep({
                 const maxHasRail = hasConnectingRailAt(getBlockAt, rx + maxDx, ry, rz + maxDz);
 
                 if (minBlocked && !maxBlocked) {
-                    tSpeed = 9.5;
+                    tSpeed = 5.5;
                 } else if (maxBlocked && !minBlocked) {
-                    tSpeed = -9.5;
+                    tSpeed = -5.5;
                 } else if (!maxBlocked && maxHasRail && !minHasRail) {
-                    tSpeed = 9.5;
+                    tSpeed = 5.5;
                 } else if (!minBlocked && minHasRail && !maxHasRail) {
-                    tSpeed = -9.5;
+                    tSpeed = -5.5;
                 } else if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
                     const wishDot = (riderInput.wishX || 0) * tx + (riderInput.wishZ || 0) * tz;
-                    if (Math.abs(wishDot) > 0.15) tSpeed = Math.sign(wishDot) * 9.5;
+                    if (Math.abs(wishDot) > 0.15) tSpeed = Math.sign(wishDot) * 5.5;
                 }
             } else if (Math.abs(tSpeed) >= 0.05) {
-                tSpeed += Math.sign(tSpeed) * 28.0 * stepDt;
+                tSpeed += Math.sign(tSpeed) * 16.0 * stepDt;
             }
         } else if (isPoweredRail && !isPowered) {
             const brakeDrop = Math.min(Math.abs(tSpeed), 18.0 * stepDt);
@@ -2047,7 +2049,7 @@ function stepMinecartSubstep({
             if (!riderInput && Math.abs(tSpeed) < 0.06) tSpeed = 0;
         }
 
-        tSpeed = Math.max(-16.0, Math.min(16.0, tSpeed));
+        tSpeed = Math.max(-MINECART_MAX_SPEED, Math.min(MINECART_MAX_SPEED, tSpeed));
         const bank = Math.max(-0.34, Math.min(0.34, tSpeed * 0.028));
 
         const thetaNext = theta + (tSpeed * stepDt) / 0.5;
@@ -2186,8 +2188,8 @@ function stepMinecartSubstep({
         if (Math.abs(wishDot) > 0.2) {
             const wishSign = Math.sign(wishDot);
             const reversing = Math.abs(vAxis) > 0.2 && Math.sign(vAxis) !== wishSign;
-            if (reversing || Math.abs(vAxis) < 7.5) {
-                vAxis += wishSign * (reversing ? 12.0 : 9.0) * stepDt;
+            if (reversing || Math.abs(vAxis) < 4.5) {
+                vAxis += wishSign * (reversing ? 9.0 : 5.5) * stepDt;
             }
         }
     }
@@ -2195,7 +2197,7 @@ function stepMinecartSubstep({
     const ascVec = RAIL_ASC_DIRS[shape];
     if (ascVec) {
         const ascSign = ascVec.x * ax + ascVec.z * az;
-        vAxis -= ascSign * 11.0 * stepDt;
+        vAxis -= ascSign * 7.5 * stepDt;
     }
 
     if (isPoweredRail && isPowered) {
@@ -2205,19 +2207,19 @@ function stepMinecartSubstep({
             const posHasRail = hasConnectingRailAt(getBlockAt, rx + ax, ry, rz + az);
             const negHasRail = hasConnectingRailAt(getBlockAt, rx - ax, ry, rz - az);
             if (negBlocked && !posBlocked) {
-                vAxis = 9.5;
+                vAxis = 5.5;
             } else if (posBlocked && !negBlocked) {
-                vAxis = -9.5;
+                vAxis = -5.5;
             } else if (!posBlocked && posHasRail && !negHasRail) {
-                vAxis = 9.5;
+                vAxis = 5.5;
             } else if (!negBlocked && negHasRail && !posHasRail) {
-                vAxis = -9.5;
+                vAxis = -5.5;
             } else if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
                 const wishDot = (riderInput.wishX || 0) * ax + (riderInput.wishZ || 0) * az;
-                if (Math.abs(wishDot) > 0.15) vAxis = Math.sign(wishDot) * 9.5;
+                if (Math.abs(wishDot) > 0.15) vAxis = Math.sign(wishDot) * 5.5;
             }
         } else if (Math.abs(vAxis) >= 0.05) {
-            vAxis += Math.sign(vAxis) * 28.0 * stepDt;
+            vAxis += Math.sign(vAxis) * 16.0 * stepDt;
         }
     } else if (isPoweredRail && !isPowered) {
         const brakeDrop = Math.min(Math.abs(vAxis), 18.0 * stepDt);
@@ -2228,7 +2230,7 @@ function stepMinecartSubstep({
         if (!ascVec && !riderInput && Math.abs(vAxis) < 0.08) vAxis = 0;
     }
 
-    vAxis = Math.max(-16.0, Math.min(16.0, vAxis));
+    vAxis = Math.max(-MINECART_MAX_SPEED, Math.min(MINECART_MAX_SPEED, vAxis));
 
     const sCur = isEastWest ? (x - rx) : (z - rz);
     const sNext = sCur + vAxis * stepDt;
@@ -2327,7 +2329,7 @@ export function stepMinecartOnRail({
     return { ...state, bounced: anyBounced };
 }
 
-export function computeRailLaunchVelocity(getBlockAt, rail, triggerX, triggerZ, speed = 8.5) {
+export function computeRailLaunchVelocity(getBlockAt, rail, triggerX, triggerZ, speed = 5.5) {
     if (!rail) return { vx: 0, vz: 0 };
     const rx = rail.x;
     const ry = rail.y;

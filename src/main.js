@@ -1272,6 +1272,8 @@ const INTERACTIVE_PROMPT_LABELS = {
     laser: '[Klik Kanan / .] Putar Arah Laser'
 };
 
+const RIDEABLE_INTERACT_BLOCKS = new Set(['lever', 'button', 'dispenser', 'tnt', 'nether_portal', 'end_portal']);
+
 function findNearestBoardableMinecart(maxDist = 3.8) {
     let best = null;
     let bestDist = maxDist;
@@ -1573,9 +1575,16 @@ function syncContextualHUD(target) {
     let isCartPrompt = false;
 
     if (player.ridingMinecart) {
-        promptText = '[Spasi / Enter] Turun Minecart';
-        isInteractive = true;
-        isCartPrompt = true;
+        const rideBase = target?.type === 'block' ? normalizeBlockType(target.blockType) : null;
+        if (rideBase && RIDEABLE_INTERACT_BLOCKS.has(rideBase) && INTERACTIVE_PROMPT_LABELS[rideBase]) {
+            promptText = INTERACTIVE_PROMPT_LABELS[rideBase];
+            isInteractive = true;
+            isCartPrompt = false;
+        } else {
+            promptText = '[Spasi / Enter] Turun Minecart';
+            isInteractive = true;
+            isCartPrompt = true;
+        }
     } else if (isFriend) {
         const meta = CHARACTER_BY_TYPE.get(targetMobType);
         promptText = meta ? `${meta.name} (${meta.role})` : 'Teman';
@@ -2150,9 +2159,46 @@ function handlePrimaryAction() {
     }
 }
 
+function tryInteractWithMechanismBlock(targetedBase, targetPos) {
+    if (targetedBase === 'lever') {
+        toggleLever(targetPos.x, targetPos.y, targetPos.z);
+        return true;
+    }
+    if (targetedBase === 'button') {
+        pressButton(targetPos.x, targetPos.y, targetPos.z);
+        return true;
+    }
+    if (targetedBase === 'dispenser') {
+        activateDispenser(targetPos.x, targetPos.y, targetPos.z);
+        return true;
+    }
+    if (targetedBase === 'tnt') {
+        world.removeBlock(targetPos.x, targetPos.y, targetPos.z, true);
+        game.tnts.push(new PrimedTNT(targetPos.x, targetPos.y, targetPos.z, scene, world, game));
+        onWorldTopologyChanged(targetPos.x, targetPos.y, targetPos.z);
+        return true;
+    }
+    if (targetedBase === 'nether_portal') {
+        travelToDimension(currentDimension === 'nether' ? 'overworld' : 'nether');
+        return true;
+    }
+    if (targetedBase === 'end_portal') {
+        travelToDimension(currentDimension === 'end' ? 'overworld' : 'end');
+        return true;
+    }
+    return false;
+}
+
 function handleSecondaryAction() {
     player.swing();
+    const target = updateTargeting();
     if (player.ridingMinecart) {
+        if (target && target.type === 'block') {
+            const rideBase = normalizeBlockType(world.getBlockAt(target.targetPos.x, target.targetPos.y, target.targetPos.z));
+            if (tryInteractWithMechanismBlock(rideBase, target.targetPos)) {
+                return;
+            }
+        }
         player.ridingMinecart.dismountRider();
         return;
     }
@@ -2162,7 +2208,6 @@ function handleSecondaryAction() {
         ? equippedBagSlot
         : (isSurvivalRulesMode() ? activeHotbarIndex : null);
 
-    const target = updateTargeting();
     if (target && target.type === 'mob' && target.mob.type === 'minecart') {
         mountMinecart(target.mob);
         return;
@@ -2212,30 +2257,7 @@ function handleSecondaryAction() {
         openEnchantMenu({ x: targetPos.x, y: targetPos.y, z: targetPos.z });
         return;
     }
-    if (targetedBase === 'lever') {
-        toggleLever(targetPos.x, targetPos.y, targetPos.z);
-        return;
-    }
-    if (targetedBase === 'button') {
-        pressButton(targetPos.x, targetPos.y, targetPos.z);
-        return;
-    }
-    if (targetedBase === 'dispenser') {
-        activateDispenser(targetPos.x, targetPos.y, targetPos.z);
-        return;
-    }
-    if (targetedBase === 'tnt') {
-        world.removeBlock(targetPos.x, targetPos.y, targetPos.z, true);
-        game.tnts.push(new PrimedTNT(targetPos.x, targetPos.y, targetPos.z, scene, world, game));
-        onWorldTopologyChanged(targetPos.x, targetPos.y, targetPos.z);
-        return;
-    }
-    if (targetedBase === 'nether_portal') {
-        travelToDimension(currentDimension === 'nether' ? 'overworld' : 'nether');
-        return;
-    }
-    if (targetedBase === 'end_portal') {
-        travelToDimension(currentDimension === 'end' ? 'overworld' : 'end');
+    if (tryInteractWithMechanismBlock(targetedBase, targetPos)) {
         return;
     }
     if (targetedBase === 'obsidian' && tryActivateNetherPortalAround(targetPos.x, targetPos.y, targetPos.z)) {
@@ -4385,7 +4407,7 @@ function launchMinecartsNear(bx, by, bz) {
         if (!rail) continue;
         if (Math.hypot(mob.velocity.x, mob.velocity.z) >= 1.2) continue;
 
-        const launch = computeRailLaunchVelocity(world.boundGetBlockAt, rail, bx, bz, 8.5);
+        const launch = computeRailLaunchVelocity(world.boundGetBlockAt, rail, bx, bz, 5.5);
         if (Math.hypot(launch.vx, launch.vz) > 0.1) {
             mob.velocity.set(launch.vx, 0, launch.vz);
             mob.cartYaw = Math.atan2(launch.vx, launch.vz);

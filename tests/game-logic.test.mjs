@@ -58,6 +58,7 @@ import {
     computeRailShape,
     cycleRailShape,
     findRailAtCartPos,
+    MINECART_MAX_SPEED,
     stepMinecartOnRail,
     computeRailLaunchVelocity,
     isRedstoneWireActive,
@@ -773,7 +774,36 @@ test('minecart stays on open-end rails, launches from button trigger, and comple
     }
     assert.equal(visited.size, 4);
 
-    // 5. Manual rail cycling & T-junction curve preservation
+    // 5. Default launch speed and reduced max Minecart speed clamp
+    const defaultLaunch = computeRailLaunchVelocity(getBlockAt, { x: 0, y: 7, z: 0, base: 'rail', shape: 'ew' }, 0, 1);
+    assert.equal(defaultLaunch.vx, 5.5);
+    let fastState = { x: 0, y: 6.56, z: 0, vx: 6.0, vz: 0, yaw: Math.PI / 2 };
+    blocks.set(key(0, 7, 0), 'powered_rail_ew_on');
+    for (let i = 0; i < 20; i++) {
+        fastState = stepMinecartOnRail({
+            ...fastState,
+            rail: { x: 0, y: 7, z: 0, base: 'powered_rail', shape: 'ew', active: true },
+            isPowered: true,
+            getBlockAt: null,
+            dt: 0.04
+        });
+    }
+    assert.ok(Math.abs(fastState.vx) <= MINECART_MAX_SPEED + 1e-6, `Expected speed capped at ${MINECART_MAX_SPEED}, got ${fastState.vx}`);
+
+    let manualState = { x: 0, y: 6.56, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2 };
+    for (let i = 0; i < 30; i++) {
+        manualState = stepMinecartOnRail({
+            ...manualState,
+            rail: { x: 0, y: 7, z: 0, base: 'rail', shape: 'ew', active: false },
+            isPowered: false,
+            riderInput: { wishX: 1, wishZ: 0 },
+            getBlockAt: null,
+            dt: 0.04
+        });
+    }
+    assert.ok(manualState.vx > 3.5 && manualState.vx < 5.0, `Expected gentle manual Minecart cruise < 5.0, got ${manualState.vx}`);
+
+    // 6. Manual rail cycling & T-junction curve preservation
     blocks.set(key(-1, 7, 0), 'rail_ew');
     assert.equal(computeRailShape(getBlockAt, 0, 7, 0, true, 'se'), 'se');
     assert.equal(cycleRailShape(getBlockAt, 0, 7, 0, 'se', true), 'ew');
@@ -853,7 +883,7 @@ test('rollercoaster rails align to look direction, curve powered rails, propagat
         rail: { x: 0, y: 7, z: 0, base: 'powered_rail', shape: 'se', active: true },
         isPowered: true, getBlockAt, dt: 0.04
     });
-    assert.ok(Math.hypot(boosted.vx, boosted.vz) > 6.5);
+    assert.ok(Math.hypot(boosted.vx, boosted.vz) > 6.1);
     assert.notEqual(boosted.bank, 0);
 
     // Unpowered curved powered rail applies braking

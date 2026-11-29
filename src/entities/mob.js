@@ -2450,7 +2450,7 @@ export class Minecart extends Mob {
             const distSq = dx * dx + dz * dz;
             if (dy < 1.1 && distSq < 0.72 * 0.72 && distSq > 1e-4) {
                 const dist = Math.sqrt(distSq);
-                const pushSpeed = Math.max(4.5, Math.hypot(player.velocity.x, player.velocity.z) * 1.15);
+                const pushSpeed = Math.max(3.0, Math.hypot(player.velocity.x, player.velocity.z) * 0.85);
                 this.velocity.x = (dx / dist) * pushSpeed;
                 this.velocity.z = (dz / dist) * pushSpeed;
             }

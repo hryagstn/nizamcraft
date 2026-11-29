@@ -48,7 +48,8 @@ const LUCIDE_INNER = {
     zap: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>',
     library: '<path d="m16 6l4 14M12 6v14M8 8v12M4 4v16"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
-    radiation: '<path d="M12 12h.01M14 15.464a4 4 0 0 1-4 0l-2.472 4.282a1 1 0 0 0 .465 1.416a10 10 0 0 0 8.014 0a1 1 0 0 0 .465-1.416zM16 12a4 4 0 0 0-2-3.464l2.472-4.282a1 1 0 0 1 1.46-.305a10 10 0 0 1 4.006 6.94A1 1 0 0 1 21 12zm-8 0a4 4 0 0 1 2-3.464L7.528 4.254a1 1 0 0 0-1.46-.305a10 10 0 0 0-4.006 6.94A1 1 0 0 0 3 12z"/>'
+    radiation: '<path d="M12 12h.01M14 15.464a4 4 0 0 1-4 0l-2.472 4.282a1 1 0 0 0 .465 1.416a10 10 0 0 0 8.014 0a1 1 0 0 0 .465-1.416zM16 12a4 4 0 0 0-2-3.464l2.472-4.282a1 1 0 0 1 1.46-.305a10 10 0 0 1 4.006 6.94A1 1 0 0 1 21 12zm-8 0a4 4 0 0 1 2-3.464L7.528 4.254a1 1 0 0 0-1.46-.305a10 10 0 0 0-4.006 6.94A1 1 0 0 0 3 12z"/>',
+    drill: '<path d="M10 18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a3 3 0 0 1-3-3a1 1 0 0 1 1-1zm3-8H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1l-.81 3.242a1 1 0 0 1-.97.758H8m6-10h3a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-3m4-2h4M5 10l-2 8m4 0l2-8"/>'
 };
 
 export function svgIcon(name, size = 18, color = 'currentColor') {
@@ -122,13 +123,17 @@ export const ITEM_CATALOG = {
     spawn_enderman: { name: 'Telur Enderman', icon: 'egg', color: '#a855f7' },
     spawn_blaze: { name: 'Telur Blaze', icon: 'egg', color: '#f59e0b' },
     spawn_enderdragon: { name: 'Telur Ender Dragon', icon: 'egg', color: '#c026d3' },
+    spawn_sirenhead: { name: 'Telur Siren Head', icon: 'egg', color: '#5c2a24' },
+    spawn_househead: { name: 'Telur House Head', icon: 'egg', color: '#78350f' },
     end_portal_frame: { name: 'End Portal Frame' },
     eye_of_ender: { name: 'Mata Ender' },
     end_portal: { name: 'End Portal' },
+    end_stone: { name: 'Batu End' },
     nether_portal: { name: 'Portal Nether' },
     netherrack: { name: 'Netherrack' },
     glowstone: { name: 'Glowstone' },
     nether_brick: { name: 'Bata Nether' },
+    hand_drill: { name: 'Bor Tangan', icon: 'drill', color: '#f59e0b' },
     stick: { name: 'Tongkat Kayu', icon: 'slash', color: '#d97706' },
     lapis: { name: 'Lapis Lazuli', icon: 'gem', color: '#3b82f6' },
     coal: { name: 'Batu Bara', icon: 'layers', color: '#94a3b8' },

@@ -86,17 +86,21 @@ export class GameRenderer {
 
     setDimensionTheme(dimension = 'overworld') {
         const isNether = dimension === 'nether';
+        const isEnd = dimension === 'end';
         if (this.scene) {
-            this.scene.background = new THREE.Color(isNether ? 0x3b0b0c : 0x87CEEB);
-            this.scene.fog = new THREE.FogExp2(isNether ? 0x4a0e10 : 0x87CEEB, isNether ? 0.022 : 0.013);
+            const bgColor = isNether ? 0x3b0b0c : (isEnd ? 0x0c0618 : 0x87CEEB);
+            const fogColor = isNether ? 0x4a0e10 : (isEnd ? 0x130824 : 0x87CEEB);
+            const fogDensity = isNether ? 0.022 : (isEnd ? 0.017 : 0.013);
+            this.scene.background = new THREE.Color(bgColor);
+            this.scene.fog = new THREE.FogExp2(fogColor, fogDensity);
         }
         if (this.lights.ambient) {
-            this.lights.ambient.color.setHex(isNether ? 0xff9b71 : 0xffffff);
-            this.lights.ambient.intensity = isNether ? 0.58 : 0.4;
+            this.lights.ambient.color.setHex(isNether ? 0xff9b71 : (isEnd ? 0xc4b5fd : 0xffffff));
+            this.lights.ambient.intensity = isNether ? 0.58 : (isEnd ? 0.55 : 0.4);
         }
         if (this.lights.directional) {
-            this.lights.directional.color.setHex(isNether ? 0xffb480 : 0xffffff);
-            this.lights.directional.intensity = isNether ? 0.78 : 0.8;
+            this.lights.directional.color.setHex(isNether ? 0xffb480 : (isEnd ? 0xe9d5ff : 0xffffff));
+            this.lights.directional.intensity = isNether ? 0.78 : (isEnd ? 0.85 : 0.8);
         }
     }
 

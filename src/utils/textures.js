@@ -2367,6 +2367,98 @@ textures.endPortal = createPixelTexture((ctx) => {
     }
 });
 
+// 79. End Stone, Siren Head & House Head Textures
+textures.endStone = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#ded89e';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#c8bf7d';
+    for (const [x, y, w, h] of [[1, 2, 4, 3], [8, 1, 5, 3], [3, 8, 5, 4], [10, 9, 4, 4]]) {
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = '#b6ab67';
+    for (const [x, y] of [[2, 3], [10, 2], [5, 10], [12, 11], [7, 6]]) {
+        ctx.fillRect(x, y, 2, 1);
+    }
+    ctx.fillStyle = '#ece7b8';
+    for (const [x, y] of [[6, 3], [14, 4], [2, 13], [9, 7]]) {
+        ctx.fillRect(x, y, 2, 1);
+    }
+});
+
+textures.sirenHeadSkin = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#4a2723';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#331917';
+    for (const y of [1, 4, 7, 10, 13]) {
+        ctx.fillRect(0, y, 16, 1);
+    }
+    ctx.fillRect(7, 0, 2, 16);
+    ctx.fillStyle = '#61342f';
+    for (const [x, y, w] of [[2, 2, 4], [10, 2, 4], [1, 5, 5], [10, 5, 5], [2, 8, 4], [10, 8, 4], [3, 11, 3], [10, 11, 3]]) {
+        ctx.fillRect(x, y, w, 2);
+    }
+});
+
+textures.sirenSpeaker = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#141215';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillStyle = '#272226';
+    ctx.fillRect(1, 1, 14, 1);
+    ctx.fillRect(1, 14, 14, 1);
+    // Top & bottom jagged white teeth inside megaphone speaker cavity
+    ctx.fillStyle = '#f8fafc';
+    for (const x of [3, 6, 9, 12]) {
+        ctx.fillRect(x, 3, 2, 2);
+        ctx.fillRect(x, 11, 2, 2);
+    }
+});
+
+textures.houseHeadWall = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#4e3522';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#3a2617';
+    for (const y of [0, 4, 8, 12]) {
+        ctx.fillRect(0, y, 16, 1);
+    }
+    ctx.fillStyle = '#26170d';
+    for (const [x, y] of [[3, 1], [11, 5], [6, 9], [13, 13]]) {
+        ctx.fillRect(x, y, 1, 3);
+    }
+    ctx.fillStyle = '#5e4029';
+    ctx.fillRect(1, 2, 6, 1);
+    ctx.fillRect(8, 10, 6, 1);
+});
+
+textures.houseHeadRoof = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#3b2718';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#2b1b10';
+    for (const y of [2, 6, 10, 14]) {
+        ctx.fillRect(0, y, 16, 1);
+    }
+    ctx.fillStyle = '#573a25';
+    for (let x = 0; x < 16; x += 4) {
+        ctx.fillRect(x, 0, 2, 2);
+        ctx.fillRect((x + 2) % 16, 8, 2, 2);
+    }
+});
+
+textures.houseHeadWindow = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#2b1b10';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(2, 10, 12, 4);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(3, 3, 4, 4);
+    ctx.fillStyle = '#3b2718';
+    ctx.fillRect(7, 2, 2, 12);
+    ctx.fillRect(2, 7, 12, 2);
+});
+
 const BLOCK_TEXTURE_KEY = {
     grass: 'grassSide',
     dirt: 'dirt',
@@ -2380,6 +2472,7 @@ const BLOCK_TEXTURE_KEY = {
     netherrack: 'netherrack',
     glowstone: 'glowstone',
     nether_brick: 'netherBrick',
+    end_stone: 'endStone',
     wood: 'woodSide',
     planks: 'planks',
     bookshelf: 'bookshelfSide',

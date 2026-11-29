@@ -17,8 +17,10 @@ import {
     applyEnchantTableOffer,
     combineAnvilItems,
     applyEnchantBookToItem,
+    getEquipmentCategory,
     getMeleeStats,
     getMiningStats,
+    getDrillTargetPositions,
     getBowStats,
     computeArmorReduction,
     computeThornsDamage,
@@ -393,7 +395,7 @@ test('World starts completely flat without trees, invalidates legacy pre-v2 save
     assert.equal(storageMap.has('nizamcraft-player'), false);
 
     // 2. Surface is flat grass land (z < 22), sandy beach (22..24), and deep sea (z >= 25) with zero trees
-    assert.equal(world.blockTypesList.length, 45);
+    assert.equal(world.blockTypesList.length, 46);
     for (let x = -world.width / 2; x < world.width / 2; x++) {
         for (let z = -world.depth / 2; z < world.depth / 2; z++) {
             assert.equal(world.getBlockAt(x, 0, z), 'obsidian');
@@ -1346,12 +1348,12 @@ test('Senapan Nuklir deals massive AoE nuclear damage to hostiles without hurtin
     }
 });
 
-test('Character roster switch helpers default all 35 characters to OFF and filter spawns safely', () => {
-    assert.equal(CHARACTER_ROSTER.length, 35);
+test('Character roster switch helpers default all 37 characters to OFF and filter spawns safely', () => {
+    assert.equal(CHARACTER_ROSTER.length, 37);
     const rosterTypes = CHARACTER_ROSTER.map(c => c.type);
-    assert.equal(new Set(rosterTypes).size, 35, 'Expected 35 unique character types in CHARACTER_ROSTER');
+    assert.equal(new Set(rosterTypes).size, 37, 'Expected 37 unique character types in CHARACTER_ROSTER');
 
-    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon']) {
+    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon', 'sirenhead', 'househead']) {
         assert.ok(rosterTypes.includes(id), `Expected ${id} in CHARACTER_ROSTER`);
     }
 
@@ -1378,7 +1380,7 @@ test('Character roster switch helpers default all 35 characters to OFF and filte
     assert.equal(eligibleBefore.includes('penduduk'), true, 'Non-unique enabled character can still spawn');
 
     const allOn = setAllCharactersEnabled(defaults, true);
-    assert.equal(countEnabledCharacters(allOn), 35);
+    assert.equal(countEnabledCharacters(allOn), 37);
     const allOff = setAllCharactersEnabled(allOn, false);
     assert.equal(countEnabledCharacters(allOff), 0);
 });
@@ -1940,4 +1942,138 @@ test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, an
     assert.equal(world.getBlockAt(0, 7, -3), 'obsidian');
     assert.equal(world.getBlockAt(0, 8, -3), 'nether_portal_ew');
     assert.equal(world.getBlockAt(12, 7, 0), 'nether_brick');
+});
+
+test('Sandworm burrows underground, End dimension/End Stone work, SirenHead & HouseHead bosses and Hand Drill work', async () => {
+    assert.equal(HOSTILE_MOBS.has('sirenhead'), true);
+    assert.equal(HOSTILE_MOBS.has('househead'), true);
+    assert.equal(getEquipmentCategory('hand_drill'), 'pickaxe');
+    assert.equal(getMeleeStats({ type: 'hand_drill' }).damage, 46);
+    assert.equal(getMiningStats({ type: 'hand_drill' }).drillArea, 1);
+    assert.equal(getMiningStats({ type: 'hand_drill' }).hitPower, 6);
+
+    const yDrill = getDrillTargetPositions({ x: 5, y: 8, z: -2 }, { x: 0, y: 1, z: 0 });
+    assert.equal(yDrill.length, 9);
+    assert.deepEqual(yDrill[0], { x: 5, y: 8, z: -2 });
+    assert.ok(yDrill.every(p => p.y === 8), 'Y-normal drill breaks 3x3 horizontal slab');
+
+    const zDrill = getDrillTargetPositions({ x: 5, y: 8, z: -2 }, { x: 0, y: 0, z: 1 });
+    assert.equal(zDrill.length, 9);
+    assert.ok(zDrill.every(p => p.z === -2), 'Z-normal drill breaks 3x3 vertical wall');
+
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const { textures } = await import('../src/utils/textures.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    for (const type of ['end_stone', 'hand_drill', 'spawn_sirenhead', 'spawn_househead']) {
+        assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
+        assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
+    }
+    assert.ok(CRAFTING_RECIPES.some(r => r.result === 'hand_drill'), 'Expected hand_drill recipe');
+    for (const texKey of ['endStone', 'sirenHeadSkin', 'sirenSpeaker', 'houseHeadWall', 'houseHeadRoof', 'houseHeadWindow']) {
+        assert.ok(textures[texKey], `Expected textures.${texKey}`);
+    }
+
+    const THREE = await import('three');
+    const { World, BLOCK_TYPES } = await import('../src/world/world.js');
+    const { Sandworm, SirenHead, HouseHead } = await import('../src/entities/mob.js');
+    assert.ok(BLOCK_TYPES.end_stone, 'Expected BLOCK_TYPES.end_stone');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    let hits = 0;
+    const mockGame = {
+        player: {
+            position: new THREE.Vector3(0, 7, 0),
+            velocity: new THREE.Vector3(),
+            width: 0.6,
+            height: 1.8,
+            takeDamage() { hits++; }
+        },
+        mobs: [],
+        particles: [],
+        arrows: [],
+        showNotification() {},
+        onMobDefeated() {}
+    };
+
+    // 1. Sandworm burrow & erupt cycle + damage immunity while underground
+    const worm = new Sandworm(12, 7, 0, scene, world, mockGame);
+    mockGame.mobs.push(worm);
+    assert.equal(worm.burrowState, 'surface');
+    worm.burrowTimer = 0;
+    worm.update(0.05);
+    assert.equal(worm.burrowState, 'submerging');
+    for (let i = 0; i < 25 && worm.burrowState === 'submerging'; i++) {
+        worm.update(0.08);
+    }
+    assert.equal(worm.burrowState, 'underground');
+    assert.equal(worm.bodyGroup.visible, false);
+    const hpUnderground = worm.hp;
+    worm.takeDamage(40);
+    assert.equal(worm.hp, hpUnderground, 'Expected burrowed Sandworm to evade damage underground');
+
+    worm.burrowTimer = 0;
+    worm.update(0.08);
+    assert.equal(worm.burrowState, 'emerging');
+    assert.equal(worm.bodyGroup.visible, true);
+    for (let i = 0; i < 20 && worm.burrowState === 'emerging'; i++) {
+        worm.update(0.08);
+    }
+    assert.equal(worm.burrowState, 'surface');
+
+    // 2. SirenHead & HouseHead instantiation + special ability updates
+    const siren = new SirenHead(6, 7, 0, scene, world, mockGame);
+    const house = new HouseHead(-6, 7, 0, scene, world, mockGame);
+    mockGame.mobs.push(siren, house);
+    assert.ok(siren.leftSiren && siren.rightSiren);
+    assert.equal(house.spiderLegs.length, 8);
+    siren.sonicCooldown = 0;
+    house.stompCooldown = 0;
+    for (let i = 0; i < 5; i++) {
+        siren.update(0.08);
+        house.update(0.08);
+    }
+    assert.ok(hits > 0, 'Expected SirenHead Sonic Blast & HouseHead Stomp to hit nearby player');
+
+    for (const m of mockGame.mobs) m.cleanupMesh();
+    for (const p of mockGame.particles) {
+        scene.remove(p.mesh);
+        p.material?.dispose();
+    }
+
+    // 3. Generalized 4x4 (2x2 interior) End Portal ring & 4x4 (2x2 interior) Nether Portal frame + End terrain
+    world.generateOneBlockTerrain('grass');
+    const smallEndCoords = [
+        [4, 8, 4], [5, 8, 4],
+        [4, 8, 7], [5, 8, 7],
+        [3, 8, 5], [3, 8, 6],
+        [6, 8, 5], [6, 8, 6]
+    ];
+    for (const [ex, ey, ez] of smallEndCoords) {
+        world.addBlock(ex, ey, ez, 'end_portal_frame_on', true, true);
+    }
+    const smallRing = findCompletedEndPortalRing(world.boundGetBlockAt, 4, 8, 4);
+    assert.ok(smallRing && smallRing.interior.length === 4, 'Expected flexible 4x4 (2x2 interior) End Portal ring to validate');
+
+    for (const px of [10, 11]) {
+        world.addBlock(px, 10, 0, 'obsidian', true, true);
+        world.addBlock(px, 13, 0, 'obsidian', true, true);
+    }
+    for (let py = 11; py <= 12; py++) {
+        world.addBlock(9, py, 0, 'obsidian', true, true);
+        world.addBlock(12, py, 0, 'obsidian', true, true);
+    }
+    const smallNether = findNetherPortalFrame(world.boundGetBlockAt, 10, 11, 0);
+    assert.ok(smallNether && smallNether.interior.length === 4, 'Expected flexible 2x2 interior Nether Portal frame to validate');
+
+    const endKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'end');
+    const overKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'overworld');
+    assert.equal(endKeys.world, 'nizamcraft-save-end');
+    assert.equal(endKeys.player, overKeys.player);
+
+    world.generateEndTerrain();
+    assert.equal(world.getBlockAt(0, 6, 0), 'end_portal');
+    assert.equal(world.getBlockAt(2, 6, 0), 'end_portal_frame_on');
+    assert.equal(world.getBlockAt(6, 6, 0), 'end_stone');
+    assert.equal(world.getBlockAt(15, 10, 0), 'obsidian');
 });

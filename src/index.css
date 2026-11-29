@@ -636,6 +636,11 @@ body:not(.in-game) #mobile-actions-container {
     white-space: nowrap;
 }
 
+#dimension-badge.end-dimension {
+    border-color: rgba(192, 132, 252, 0.65);
+    color: #e9d5ff;
+}
+
 #held-item-badge {
     border-color: var(--accent-violet-border);
     font-size: 0.76rem;

@@ -465,6 +465,10 @@ export class Player {
             this.position.z
         );
 
+        if (this.drillBitMesh) {
+            this.drillBitMesh.rotation.z += dt * (this.isSwinging ? 22.0 : 5.5);
+        }
+
         if (this.isSwinging && this.handContainer) {
             this.swingTimer += dt;
             if (this.swingTimer >= this.swingDuration) {
@@ -721,6 +725,7 @@ export class Player {
             this.disposeHeldObject(this.heldItem);
             this.heldItem = null;
         }
+        this.drillBitMesh = null;
 
         if (!type) return;
 
@@ -873,6 +878,41 @@ export class Player {
             this.heldItem.position.set(-0.02, 0.04, -0.06);
             this.heldItem.rotation.set(0.25, 0.45, 0.15);
             this.handContainer.add(this.heldItem);
+        } else if (type === 'hand_drill') {
+            const drillGroup = new THREE.Group();
+            const bodyMat = new THREE.MeshLambertMaterial({
+                color: 0xf59e0b,
+                emissive: glintEmissive,
+                emissiveIntensity: glintIntensity
+            });
+            const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const chuckMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+            const tipMat = new THREE.MeshLambertMaterial({
+                color: 0x38bdf8,
+                emissive: glintEmissive,
+                emissiveIntensity: glintIntensity
+            });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.064, 0.13), bodyMat);
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.078, 0.038), darkMat);
+            handle.position.set(0, -0.056, 0.032);
+            handle.rotation.x = 0.2;
+            const chuck = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.046, 0.034), chuckMat);
+            chuck.position.set(0, 0, -0.08);
+
+            const bitGroup = new THREE.Group();
+            bitGroup.position.set(0, 0, -0.135);
+            const bitBase = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, 0.075), tipMat);
+            const bitTip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.06), chuckMat);
+            bitTip.position.set(0, 0, -0.055);
+            bitGroup.add(bitBase, bitTip);
+            this.drillBitMesh = bitGroup;
+
+            drillGroup.add(body, handle, chuck, bitGroup);
+            this.heldItem = drillGroup;
+            this.heldItem.position.set(-0.02, 0.03, -0.06);
+            this.heldItem.rotation.set(0.08, 0.1, 0);
+            this.handContainer.add(this.heldItem);
         } else if (type === 'minecart') {
             const cartGroup = new THREE.Group();
             const ironMat = new THREE.MeshLambertMaterial({ color: 0x8b95a5 });
@@ -918,7 +958,9 @@ export class Player {
                 spawn_whaleeater: { shell: 0xb91c1c, spot: 0xfacc15 },
                 spawn_enderman: { shell: 0x111116, spot: 0xd946ef },
                 spawn_blaze: { shell: 0xf59e0b, spot: 0xfef08a },
-                spawn_enderdragon: { shell: 0x18181b, spot: 0xc026d3 }
+                spawn_enderdragon: { shell: 0x18181b, spot: 0xc026d3 },
+                spawn_sirenhead: { shell: 0x4a2723, spot: 0x111114 },
+                spawn_househead: { shell: 0x4e3522, spot: 0xfde047 }
             };
             const eggColors = SPAWN_EGG_COLORS[type] || { shell: 0xdcdcdc, spot: 0x990000 };
             const eggGroup = new THREE.Group();

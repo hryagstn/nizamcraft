@@ -5184,6 +5184,9 @@ export class Sandworm extends Mob {
         this.attackCooldown = 0;
         this.attackAnimTimer = 0;
         this.walkPhase = Math.random() * Math.PI * 2;
+        this.burrowState = 'surface';
+        this.burrowTimer = 4.0 + Math.random() * 2.5;
+        this.burrowDepth = 0;
     }
 
     initMesh() {
@@ -5193,11 +5196,20 @@ export class Sandworm extends Mob {
         const crestMat = createTrackedColorMat(this, 0xcbd5e1);
         const sandMat = createTrackedColorMat(this, 0xd6be8a);
 
+        this.bodyGroup = new THREE.Group();
+        this.mesh.add(this.bodyGroup);
+
+        // Moving sand tremor mound visible on surface while burrowed
+        this.tremorRing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.24, 3.0), sandMat);
+        this.tremorRing.position.set(0, 0.12, 0);
+        this.tremorRing.visible = false;
+        this.mesh.add(this.tremorRing);
+
         // Sandy eruption base mound
         const baseRing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 2.6), sandMat);
         baseRing.position.set(0, 0.21, 0);
         baseRing.receiveShadow = true;
-        this.mesh.add(baseRing);
+        this.bodyGroup.add(baseRing);
 
         // 5 curving articulated ribbed worm segments rising out of the ground
         this.wormSegments = [];
@@ -5217,7 +5229,7 @@ export class Sandworm extends Mob {
             seg.userData.baseY = spec.y;
             seg.userData.baseZ = spec.z;
             seg.userData.baseTilt = spec.tilt;
-            this.mesh.add(seg);
+            this.bodyGroup.add(seg);
             this.wormSegments.push(seg);
         }
 
@@ -5246,85 +5258,187 @@ export class Sandworm extends Mob {
             this.mawGroup.add(fang);
         }
 
-        this.mesh.add(this.mawGroup);
+        this.bodyGroup.add(this.mawGroup);
+    }
+
+    takeDamage(amount) {
+        if (this.burrowState === 'underground') return;
+        super.takeDamage(amount);
     }
 
     updateAI(dt, isLiquid) {
         if (this.attackCooldown > 0) this.attackCooldown -= dt;
         if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+        this.burrowTimer -= dt;
 
         const speedMag = Math.hypot(this.velocity.x, this.velocity.z);
         this.walkPhase += dt * (2.6 + speedMag * 1.4);
 
-        const lunge = this.attackAnimTimer > 0
-            ? Math.sin((this.attackAnimTimer / 0.45) * Math.PI) * 0.55
-            : 0;
+        const { target } = findNearestBossTarget(this, 32.0, { landOnly: true, includeMinecarts: true });
+        const dist = target ? this.position.distanceTo(target.position) : Infinity;
 
-        if (this.wormSegments) {
-            for (let i = 0; i < this.wormSegments.length; i++) {
-                const seg = this.wormSegments[i];
-                const sway = Math.sin(this.walkPhase - i * 0.65) * (0.06 + i * 0.025);
-                seg.position.x = sway;
-                seg.position.z = seg.userData.baseZ + lunge * (i / this.wormSegments.length);
-                seg.rotation.z = sway * 0.4;
+        if (this.burrowState === 'surface') {
+            this.bodyGroup.visible = true;
+            this.bodyGroup.position.y = 0;
+            this.tremorRing.visible = false;
+
+            const lunge = this.attackAnimTimer > 0
+                ? Math.sin((this.attackAnimTimer / 0.45) * Math.PI) * 0.55
+                : 0;
+            if (this.wormSegments) {
+                for (let i = 0; i < this.wormSegments.length; i++) {
+                    const seg = this.wormSegments[i];
+                    const sway = Math.sin(this.walkPhase - i * 0.65) * (0.06 + i * 0.025);
+                    seg.position.x = sway;
+                    seg.position.z = seg.userData.baseZ + lunge * (i / this.wormSegments.length);
+                    seg.rotation.z = sway * 0.4;
+                }
             }
-        }
-        if (this.mawGroup) {
-            this.mawGroup.position.z = 1.44 + lunge;
-            this.mawGroup.position.x = Math.sin(this.walkPhase - 2.4) * 0.16;
-            this.mawGroup.rotation.x = 0.22 + lunge * 0.28;
-        }
+            if (this.mawGroup) {
+                this.mawGroup.position.z = 1.44 + lunge;
+                this.mawGroup.position.x = Math.sin(this.walkPhase - 2.4) * 0.16;
+                this.mawGroup.rotation.x = 0.22 + lunge * 0.28;
+            }
 
-        const { target } = findNearestBossTarget(this, 30.0, { landOnly: true, includeMinecarts: true });
-        if (target) {
-            const tPos = target.position;
-            const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
-            this.mesh.rotation.y = angle;
-            const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
-            this.velocity.x = Math.sin(angle) * currentSpeed;
-            this.velocity.z = Math.cos(angle) * currentSpeed;
+            if (target) {
+                const tPos = target.position;
+                const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+                this.mesh.rotation.y = angle;
+                const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
+                this.velocity.x = Math.sin(angle) * currentSpeed;
+                this.velocity.z = Math.cos(angle) * currentSpeed;
 
-            const dist = this.position.distanceTo(tPos);
-            if (dist < 3.9 && this.attackCooldown <= 0) {
-                this.attackCooldown = 1.15;
-                this.attackAnimTimer = 0.45;
+                if (dist < 3.9 && this.attackCooldown <= 0) {
+                    this.attackCooldown = 1.15;
+                    this.attackAnimTimer = 0.45;
+                    sounds.playMonsterRoarSound('sea');
+                    applyBossMeleeHit(this, target, 36, 52, 8.5, 6.0);
+                }
+                if (this.burrowTimer <= 0 || (dist > 7.5 && this.burrowTimer < 2.2)) {
+                    this.burrowState = 'submerging';
+                }
+            } else {
+                this.wanderTimer -= dt;
+                if (this.position.z >= SEA_START_Z - 1) {
+                    this.wanderAngle = Math.PI + (Math.random() - 0.5) * 0.8;
+                    this.wanderTimer = 1.8;
+                } else if (this.wanderTimer <= 0) {
+                    this.wanderTimer = 2.2 + Math.random() * 3.0;
+                    this.wanderAngle = Math.random() * Math.PI * 2;
+                }
+                this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.45);
+                this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.45);
+                this.mesh.rotation.y = this.wanderAngle;
+                if (this.burrowTimer <= 0) {
+                    this.burrowState = 'submerging';
+                }
+            }
+        } else if (this.burrowState === 'submerging') {
+            this.velocity.x *= 0.25;
+            this.velocity.z *= 0.25;
+            this.burrowDepth = Math.min(1, this.burrowDepth + dt * 1.15);
+            this.bodyGroup.visible = true;
+            this.bodyGroup.position.y = -this.burrowDepth * 4.6;
+            this.tremorRing.visible = true;
+            if (Math.random() < 0.55) {
+                spawnMobBurstParticle(
+                    this,
+                    0xd6be8a,
+                    this.position.x + (Math.random() - 0.5) * 2.2,
+                    this.position.y + 0.3,
+                    this.position.z + (Math.random() - 0.5) * 2.2,
+                    (Math.random() - 0.5) * 2.5,
+                    1.6 + Math.random() * 1.5,
+                    (Math.random() - 0.5) * 2.5,
+                    0.45
+                );
+            }
+            if (this.burrowDepth >= 1) {
+                this.burrowState = 'underground';
+                this.bodyGroup.visible = false;
+                this.burrowTimer = 2.2 + Math.random() * 1.4;
+            }
+        } else if (this.burrowState === 'underground') {
+            this.bodyGroup.visible = false;
+            this.tremorRing.visible = true;
+            const pulse = 1 + Math.sin(this.walkPhase * 2.2) * 0.14;
+            this.tremorRing.scale.set(pulse, 1, pulse);
+
+            if (target) {
+                const tPos = target.position;
+                const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+                this.mesh.rotation.y = angle;
+                const tunnelSpeed = this.speed * 2.1;
+                this.velocity.x = Math.sin(angle) * tunnelSpeed;
+                this.velocity.z = Math.cos(angle) * tunnelSpeed;
+            } else {
+                this.wanderTimer -= dt;
+                if (this.position.z >= SEA_START_Z - 2) {
+                    this.wanderAngle = Math.PI + (Math.random() - 0.5) * 0.6;
+                    this.wanderTimer = 1.4;
+                } else if (this.wanderTimer <= 0) {
+                    this.wanderTimer = 1.5 + Math.random() * 2.0;
+                    this.wanderAngle = Math.random() * Math.PI * 2;
+                }
+                this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 1.5);
+                this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 1.5);
+                this.mesh.rotation.y = this.wanderAngle;
+            }
+
+            if (Math.random() < 0.7) {
+                spawnMobBurstParticle(
+                    this,
+                    0xd6be8a,
+                    this.position.x + (Math.random() - 0.5) * 1.8,
+                    this.position.y + 0.25,
+                    this.position.z + (Math.random() - 0.5) * 1.8,
+                    (Math.random() - 0.5) * 2.0,
+                    1.2 + Math.random() * 1.2,
+                    (Math.random() - 0.5) * 2.0,
+                    0.4
+                );
+            }
+
+            if ((target && dist < 3.6) || this.burrowTimer <= 0) {
+                this.burrowState = 'emerging';
+                this.bodyGroup.visible = true;
                 sounds.playMonsterRoarSound('sea');
-                applyBossMeleeHit(this, target, 36, 52, 8.5, 6.0);
+                for (let k = 0; k < 10; k++) {
+                    spawnMobBurstParticle(
+                        this,
+                        0xd6be8a,
+                        this.position.x + (Math.random() - 0.5) * 2.8,
+                        this.position.y + 0.4,
+                        this.position.z + (Math.random() - 0.5) * 2.8,
+                        (Math.random() - 0.5) * 4.5,
+                        2.5 + Math.random() * 3.0,
+                        (Math.random() - 0.5) * 4.5,
+                        0.6
+                    );
+                }
+                if (target && dist < 4.6) {
+                    this.attackCooldown = 1.1;
+                    this.attackAnimTimer = 0.45;
+                    applyBossMeleeHit(this, target, 42, 60, 10.5, 8.5);
+                }
             }
-        } else {
-            this.wanderTimer -= dt;
-            if (this.position.z >= SEA_START_Z - 1) {
-                this.wanderAngle = Math.PI + (Math.random() - 0.5) * 0.8;
-                this.wanderTimer = 1.8;
-            } else if (this.wanderTimer <= 0) {
-                this.wanderTimer = 2.2 + Math.random() * 3.0;
-                this.wanderAngle = Math.random() * Math.PI * 2;
+        } else if (this.burrowState === 'emerging') {
+            this.velocity.x *= 0.25;
+            this.velocity.z *= 0.25;
+            this.burrowDepth = Math.max(0, this.burrowDepth - dt * 1.6);
+            this.bodyGroup.visible = true;
+            this.bodyGroup.position.y = -this.burrowDepth * 4.6;
+            this.tremorRing.visible = this.burrowDepth > 0.05;
+            if (this.burrowDepth <= 0) {
+                this.burrowState = 'surface';
+                this.bodyGroup.position.y = 0;
+                this.tremorRing.visible = false;
+                this.burrowTimer = 4.5 + Math.random() * 2.5;
             }
-            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.45);
-            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.45);
-            this.mesh.rotation.y = this.wanderAngle;
         }
 
         if (isLiquid && Math.random() < 0.08) {
             this.velocity.y = 4.2;
-        }
-        if (this.game?.particles && Math.random() < 0.18) {
-            const mat = new THREE.MeshBasicMaterial({ color: 0xd6be8a });
-            const p = new THREE.Mesh(SHARED_MOB_PARTICLE_GEO, mat);
-            p.position.set(
-                this.position.x + (Math.random() - 0.5) * 1.8,
-                this.position.y + 0.3,
-                this.position.z + (Math.random() - 0.5) * 1.8
-            );
-            this.scene.add(p);
-            this.game.particles.push({
-                mesh: p,
-                velocity: new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5),
-                life: 0.4,
-                elapsed: 0,
-                material: mat,
-                sharedGeo: true
-            });
         }
     }
 }
@@ -6283,6 +6397,340 @@ export class EnderDragon extends Mob {
             this.velocity.y = 2.4;
         } else if (this.position.y > 20.0 && this.velocity.y > 0) {
             this.velocity.y = -2.2;
+        }
+    }
+}
+
+// 32. SIREN HEAD (Gaunt Skeletal Megaphone Cryptid Boss with Sonic Blast)
+export class SirenHead extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('sirenhead', x, y, z, scene, world, game);
+        this.hp = 580;
+        this.maxHp = 580;
+        this.width = 1.3;
+        this.height = 5.4;
+        this.speed = 3.1;
+        this.attackCooldown = 0;
+        this.sonicCooldown = 3.0;
+        this.walkPhase = Math.random() * Math.PI * 2;
+    }
+
+    initMesh() {
+        const skinMat = createTrackedTexMat(this, textures.sirenHeadSkin);
+        const speakerMat = createTrackedTexMat(this, textures.sirenSpeaker);
+        const darkMat = createTrackedColorMat(this, 0x181012);
+
+        // Exposed skeletal chest with rib slats & thin abdomen
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.85, 0.24), skinMat);
+        spine.position.set(0, 3.05, 0);
+        spine.castShadow = true;
+        this.mesh.add(spine);
+
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.05, 0.56), skinMat);
+        chest.position.set(0, 3.45, 0.04);
+        chest.castShadow = true;
+        this.mesh.add(chest);
+
+        for (let r = 0; r < 4; r++) {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.12, 0.64), darkMat);
+            rib.position.set(0, 3.08 + r * 0.24, 0.06);
+            this.mesh.add(rib);
+        }
+
+        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.36, 0.42), skinMat);
+        pelvis.position.set(0, 2.08, 0);
+        this.mesh.add(pelvis);
+
+        // Central siren pole + twin staggered toothed speaker megaphones
+        const neckPole = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.35, 0.2), darkMat);
+        neckPole.position.set(0, 4.55, 0);
+        this.mesh.add(neckPole);
+
+        this.leftSiren = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.82), [
+            darkMat, darkMat, darkMat, darkMat, speakerMat, darkMat
+        ]);
+        this.leftSiren.position.set(-0.42, 4.92, 0.08);
+        this.leftSiren.rotation.y = 0.16;
+        this.leftSiren.castShadow = true;
+
+        this.rightSiren = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.82), [
+            darkMat, darkMat, darkMat, darkMat, speakerMat, darkMat
+        ]);
+        this.rightSiren.position.set(0.42, 4.38, 0.06);
+        this.rightSiren.rotation.y = -0.16;
+        this.rightSiren.castShadow = true;
+        this.mesh.add(this.leftSiren, this.rightSiren);
+
+        // Ultra-long spindly hanging arms with twin bone forearm rails & claws
+        const buildArm = (sideSign) => {
+            const armGroup = new THREE.Group();
+            armGroup.position.set(sideSign * 0.72, 3.85, 0);
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), skinMat);
+            upper.position.set(0, -0.68, 0);
+            const boneFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 0.1), skinMat);
+            boneFront.position.set(0, -1.95, 0.08);
+            const boneBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 0.1), skinMat);
+            boneBack.position.set(0, -1.95, -0.08);
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.36, 0.32), skinMat);
+            hand.position.set(0, -2.72, 0.04);
+            armGroup.add(upper, boneFront, boneBack, hand);
+            return armGroup;
+        };
+        this.lArm = buildArm(-1);
+        this.rArm = buildArm(1);
+        this.mesh.add(this.lArm, this.rArm);
+
+        // Tall thin legs
+        const buildLeg = (sideSign) => {
+            const legGroup = new THREE.Group();
+            legGroup.position.set(sideSign * 0.28, 2.0, 0);
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.0, 0.26), skinMat);
+            thigh.position.set(0, -1.0, 0);
+            thigh.castShadow = true;
+            legGroup.add(thigh);
+            return legGroup;
+        };
+        this.lLeg = buildLeg(-1);
+        this.rLeg = buildLeg(1);
+        this.mesh.add(this.lLeg, this.rLeg);
+    }
+
+    updateAI(dt, isLiquid) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.sonicCooldown > 0) this.sonicCooldown -= dt;
+
+        const speedMag = Math.hypot(this.velocity.x, this.velocity.z);
+        this.walkPhase += dt * (2.2 + speedMag * 1.35);
+
+        if (this.lLeg && this.rLeg) {
+            this.lLeg.rotation.x = Math.sin(this.walkPhase) * 0.48;
+            this.rLeg.rotation.x = -Math.sin(this.walkPhase) * 0.48;
+        }
+        if (this.lArm && this.rArm) {
+            this.lArm.rotation.x = -Math.sin(this.walkPhase) * 0.4 - 0.18;
+            this.rArm.rotation.x = Math.sin(this.walkPhase) * 0.4 - 0.18;
+        }
+
+        const { target } = findNearestBossTarget(this, 34.0, { landOnly: true, includeMinecarts: true });
+        if (target) {
+            const tPos = target.position;
+            const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+            this.mesh.rotation.y = angle;
+            const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
+            this.velocity.x = Math.sin(angle) * currentSpeed;
+            this.velocity.z = Math.cos(angle) * currentSpeed;
+
+            const dist = this.position.distanceTo(tPos);
+            if (dist < 3.6 && this.attackCooldown <= 0) {
+                this.attackCooldown = 1.1;
+                sounds.playMonsterRoarSound('sky');
+                applyBossMeleeHit(this, target, 34, 48, 8.0, 5.5);
+            }
+            if (dist < 14.0 && this.sonicCooldown <= 0) {
+                this.sonicCooldown = 4.5;
+                sounds.playMonsterRoarSound('sky');
+                if (this.leftSiren && this.rightSiren) {
+                    this.leftSiren.scale.set(1.22, 1.22, 1.22);
+                    this.rightSiren.scale.set(1.22, 1.22, 1.22);
+                }
+                for (let k = 0; k < 14; k++) {
+                    const ang = (k / 14) * Math.PI * 2;
+                    spawnMobBurstParticle(
+                        this,
+                        k % 2 === 0 ? 0xef4444 : 0xf8fafc,
+                        this.position.x + Math.cos(ang) * 0.9,
+                        this.position.y + 4.4,
+                        this.position.z + Math.sin(ang) * 0.9,
+                        Math.cos(ang) * 5.2,
+                        (Math.random() - 0.5) * 2.0,
+                        Math.sin(ang) * 5.2,
+                        0.55
+                    );
+                }
+                if (dist < 9.0) {
+                    applyBossMeleeHit(this, target, 24, 34, 11.0, 6.5);
+                }
+            }
+        } else {
+            this.wanderTimer -= dt;
+            if (this.position.z >= SEA_START_Z - 1) {
+                this.wanderAngle = Math.PI + (Math.random() - 0.5) * 0.8;
+                this.wanderTimer = 1.8;
+            } else if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.0 + Math.random() * 2.5;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.45);
+            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.45);
+            this.mesh.rotation.y = this.wanderAngle;
+        }
+
+        if (this.leftSiren && this.rightSiren) {
+            this.leftSiren.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 6));
+            this.rightSiren.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 6));
+        }
+
+        if (isLiquid && Math.random() < 0.08) {
+            this.velocity.y = 4.2;
+        }
+    }
+}
+
+// 33. HOUSE HEAD (Towering Cabin-Headed Giant Spider Cryptid Boss)
+export class HouseHead extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('househead', x, y, z, scene, world, game);
+        this.hp = 720;
+        this.maxHp = 720;
+        this.width = 3.4;
+        this.height = 6.2;
+        this.speed = 2.6;
+        this.attackCooldown = 0;
+        this.stompCooldown = 3.2;
+        this.walkPhase = Math.random() * Math.PI * 2;
+    }
+
+    initMesh() {
+        const wallMat = createTrackedTexMat(this, textures.houseHeadWall);
+        const roofMat = createTrackedTexMat(this, textures.houseHeadRoof);
+        const winMat = createTrackedTexMat(this, textures.houseHeadWindow);
+        const legMat = createTrackedColorMat(this, 0x3b2314);
+
+        // Cabin head perched atop root tendrils
+        this.cabinGroup = new THREE.Group();
+        this.cabinGroup.position.set(0, 4.95, 0);
+
+        const houseBody = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.55, 2.3), wallMat);
+        houseBody.castShadow = true;
+        this.cabinGroup.add(houseBody);
+
+        // Twin glowing amber eyes-windows on cabin front (+Z)
+        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.14), winMat);
+        leftWin.position.set(-0.56, 0.06, 1.16);
+        const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.14), winMat);
+        rightWin.position.set(0.56, 0.06, 1.16);
+        this.cabinGroup.add(leftWin, rightWin);
+
+        // Stepped pitched wooden roof
+        const roofLow = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.34, 2.58), roofMat);
+        roofLow.position.set(0, 0.92, 0);
+        const roofMid = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.34, 2.58), roofMat);
+        roofMid.position.set(0, 1.24, 0);
+        const roofPeak = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.32, 2.58), roofMat);
+        roofPeak.position.set(0, 1.54, 0);
+        this.cabinGroup.add(roofLow, roofMid, roofPeak);
+
+        // 4 twisted neck root tendrils hanging beneath cabin into spider hub
+        for (const [rx, rz] of [[-0.45, -0.35], [0.45, -0.35], [-0.35, 0.4], [0.35, 0.4]]) {
+            const root = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.75, 0.22), legMat);
+            root.position.set(rx * 0.75, -1.55, rz * 0.75);
+            root.rotation.z = rx * 0.25;
+            root.rotation.x = -rz * 0.25;
+            this.cabinGroup.add(root);
+        }
+        this.mesh.add(this.cabinGroup);
+
+        // Central spider node + 8 huge articulated spider legs spanning outwards
+        const hub = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.95), legMat);
+        hub.position.set(0, 2.95, 0);
+        this.mesh.add(hub);
+
+        this.spiderLegs = [];
+        for (let side = -1; side <= 1; side += 2) {
+            for (let i = 0; i < 4; i++) {
+                const legAnchor = new THREE.Group();
+                const zOff = (i - 1.5) * 0.55;
+                legAnchor.position.set(side * 0.42, 2.95, zOff);
+                legAnchor.rotation.y = side * (0.55 - i * 0.36);
+
+                const femur = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 0.2), legMat);
+                femur.position.set(side * 1.1, 0.52, 0);
+                femur.rotation.z = side * 0.45;
+                femur.castShadow = true;
+
+                const tibia = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.65, 0.18), legMat);
+                tibia.position.set(side * 2.25, -0.82, 0);
+                tibia.rotation.z = side * -0.18;
+                tibia.castShadow = true;
+
+                legAnchor.add(femur, tibia);
+                legAnchor.userData.baseRotY = legAnchor.rotation.y;
+                legAnchor.userData.phaseOff = (side > 0 ? 0 : Math.PI) + i * 1.25;
+                this.mesh.add(legAnchor);
+                this.spiderLegs.push(legAnchor);
+            }
+        }
+    }
+
+    updateAI(dt, isLiquid) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.stompCooldown > 0) this.stompCooldown -= dt;
+
+        const speedMag = Math.hypot(this.velocity.x, this.velocity.z);
+        this.walkPhase += dt * (2.0 + speedMag * 1.4);
+
+        if (this.spiderLegs) {
+            for (const leg of this.spiderLegs) {
+                const swing = Math.sin(this.walkPhase + leg.userData.phaseOff);
+                leg.rotation.y = leg.userData.baseRotY + swing * 0.18;
+                leg.rotation.z = swing * 0.08;
+            }
+        }
+        if (this.cabinGroup) {
+            this.cabinGroup.position.y = 4.95 + Math.sin(this.walkPhase * 0.7) * 0.16;
+            this.cabinGroup.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.05;
+        }
+
+        const { target } = findNearestBossTarget(this, 36.0, { landOnly: true, includeMinecarts: true });
+        if (target) {
+            const tPos = target.position;
+            const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+            this.mesh.rotation.y = angle;
+            const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
+            this.velocity.x = Math.sin(angle) * currentSpeed;
+            this.velocity.z = Math.cos(angle) * currentSpeed;
+
+            const dist = this.position.distanceTo(tPos);
+            if (dist < 4.5 && this.attackCooldown <= 0) {
+                this.attackCooldown = 1.25;
+                sounds.playMonsterRoarSound('train');
+                applyBossMeleeHit(this, target, 40, 58, 10.0, 7.5);
+            }
+            if (dist < 6.5 && this.stompCooldown <= 0) {
+                this.stompCooldown = 4.2;
+                sounds.playMonsterRoarSound('train');
+                for (let k = 0; k < 12; k++) {
+                    const ang = (k / 12) * Math.PI * 2;
+                    spawnMobBurstParticle(
+                        this,
+                        0x92400e,
+                        this.position.x + Math.cos(ang) * 2.2,
+                        this.position.y + 0.4,
+                        this.position.z + Math.sin(ang) * 2.2,
+                        Math.cos(ang) * 4.5,
+                        2.0 + Math.random() * 2.0,
+                        Math.sin(ang) * 4.5,
+                        0.55
+                    );
+                }
+                applyBossMeleeHit(this, target, 28, 42, 12.0, 9.0);
+            }
+        } else {
+            this.wanderTimer -= dt;
+            if (this.position.z >= SEA_START_Z - 1) {
+                this.wanderAngle = Math.PI + (Math.random() - 0.5) * 0.8;
+                this.wanderTimer = 1.8;
+            } else if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.2 + Math.random() * 2.5;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.45);
+            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.45);
+            this.mesh.rotation.y = this.wanderAngle;
+        }
+
+        if (isLiquid && Math.random() < 0.08) {
+            this.velocity.y = 4.2;
         }
     }
 }

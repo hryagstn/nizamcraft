@@ -104,7 +104,8 @@ export const BLOCK_TYPES = {
     netherrack: { id: 43, name: 'Netherrack', color: 0x6e2626 },
     glowstone: { id: 44, name: 'Glowstone', color: 0xf5b82e },
     nether_brick: { id: 45, name: 'Nether Brick', color: 0x3b161b },
-    end_portal: { id: 46, name: 'End Portal', color: 0x050b14 }
+    end_portal: { id: 46, name: 'End Portal', color: 0x050b14 },
+    end_stone: { id: 47, name: 'End Stone', color: 0xdfd89e }
 };
 
 const TRANSPARENT_BASE_TYPES = new Set([
@@ -148,7 +149,7 @@ export class World {
             'iron_ore', 'gold_ore', 'lapis_ore', 'bookshelf', 'chest', 'crafting',
             'enchanting_table', 'piston', 'rail', 'powered_rail', 'redstone',
             'laser', 'saw', 'pressure_plate', 'button', 'lever', 'dispenser',
-            'end_portal_frame', 'end_portal', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
+            'end_portal_frame', 'end_portal', 'end_stone', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
         ];
 
         this.highlightBox = null;
@@ -402,6 +403,7 @@ export class World {
             emissiveIntensity: 0.55
         });
         const netherBrickMat = new THREE.MeshLambertMaterial({ map: textures.netherBrick });
+        const endStoneMat = new THREE.MeshLambertMaterial({ map: textures.endStone });
 
         const geometry = new THREE.BoxGeometry(1, 1, 1);
         const endPortalGeo = new THREE.BoxGeometry(1, 0.2, 1);
@@ -495,6 +497,7 @@ export class World {
             dispenser: 2000,
             end_portal_frame: 2000,
             end_portal: 1000,
+            end_stone: 45000,
             nether_portal: 2000,
             netherrack: 45000,
             glowstone: 4000,
@@ -543,6 +546,7 @@ export class World {
             dispenser: [stoneMat, stoneMat, stoneMat, stoneMat, dispenserFrontMat, stoneMat],
             end_portal_frame: [frameSideMat, frameSideMat, frameTopMat, frameSideMat, frameSideMat, frameSideMat],
             end_portal: endPortalMat,
+            end_stone: endStoneMat,
             nether_portal: netherPortalMat,
             netherrack: netherrackMat,
             glowstone: glowstoneMat,
@@ -818,6 +822,66 @@ export class World {
                 if (idx === -1) continue;
                 const isBorder = px === -1 || px === 2 || py === 7 || py === 11;
                 this.grid[idx] = isBorder ? 'obsidian' : 'nether_portal_ew';
+            }
+        }
+
+        this.updateMesh();
+    }
+
+    generateEndTerrain() {
+        this.loadedFromSave = false;
+        this.grid = new Array(this.width * this.height * this.depth);
+
+        // Central floating End Stone island over the void
+        for (let lx = 0; lx < this.width; lx++) {
+            const wx = lx + this.xOffset;
+            for (let lz = 0; lz < this.depth; lz++) {
+                const wz = lz + this.zOffset;
+                const dist = Math.hypot(wx, wz);
+                const rimWave = Math.sin(wx * 0.25) * 1.4 + Math.cos(wz * 0.22) * 1.4;
+                if (dist > 23 + rimWave) continue;
+
+                const minY = Math.min(6, Math.max(2, Math.round(2 + (dist / 24) * 3.8)));
+                const topY = dist <= 6 ? 6 : Math.min(8, Math.max(6, Math.round(6 + Math.max(0, Math.sin(wx * 0.16) * Math.cos(wz * 0.16) * 1.8))));
+                for (let y = minY; y <= topY; y++) {
+                    const idx = this.getGridIndex(wx, y, wz);
+                    if (idx !== -1) this.grid[idx] = 'end_stone';
+                }
+            }
+        }
+
+        // 8 Tall Obsidian Pillars with glowing Ender Crystals
+        for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const px = Math.round(Math.cos(ang) * 15);
+            const pz = Math.round(Math.sin(ang) * 15);
+            const pillarTop = 13 + (i % 3) * 2;
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    for (let y = 5; y <= pillarTop; y++) {
+                        const idx = this.getGridIndex(px + dx, y, pz + dz);
+                        if (idx !== -1) this.grid[idx] = 'obsidian';
+                    }
+                }
+            }
+            const crystalBaseIdx = this.getGridIndex(px, pillarTop + 1, pz);
+            if (crystalBaseIdx !== -1) this.grid[crystalBaseIdx] = 'glowstone';
+            const crystalCoreIdx = this.getGridIndex(px, pillarTop + 2, pz);
+            if (crystalCoreIdx !== -1) this.grid[crystalCoreIdx] = 'ender';
+        }
+
+        // Central Return End Portal Fountain at (0, 6, 0)
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dz = -2; dz <= 2; dz++) {
+                const isCorner = Math.abs(dx) === 2 && Math.abs(dz) === 2;
+                const baseIdx = this.getGridIndex(dx, 5, dz);
+                if (baseIdx !== -1) this.grid[baseIdx] = 'obsidian';
+                if (isCorner) continue;
+                const isEdge = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+                const topIdx = this.getGridIndex(dx, 6, dz);
+                if (topIdx !== -1) {
+                    this.grid[topIdx] = isEdge ? 'end_portal_frame_on' : 'end_portal';
+                }
             }
         }
 

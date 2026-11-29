@@ -10,7 +10,7 @@ import {
     JJ, Mikey, BananaKid, Carrie, Buu, Cookie, Penduduk,
     RedSun, LunarMoon, CursedThomas,
     Steve, Alex, Sandworm, Optimus, Bloop, WhaleEater,
-    Enderman, Blaze, EnderDragon
+    Enderman, Blaze, EnderDragon, SirenHead, HouseHead
 } from './entities/mob.js';
 import { PrimedTNT } from './entities/tnt.js';
 import { FallingBlock } from './entities/fallingBlock.js';
@@ -59,6 +59,7 @@ import {
     combineAnvilItems,
     getMeleeStats,
     getMiningStats,
+    getDrillTargetPositions,
     getBowStats,
     GAME_MODES,
     isSurvivalLikeMode,
@@ -133,7 +134,9 @@ const game = {
             sandworm: { xp: 60, apex: true, bonusItem: 'gold_ingot', bonusCount: 4 },
             bloop: { xp: 65, apex: true, bonusItem: 'emerald', bonusCount: 4 },
             whaleeater: { xp: 68, apex: true, bonusItem: 'emerald', bonusCount: 4 },
-            enderdragon: { xp: 100, apex: true, bonusItem: 'ender', bonusCount: 4 }
+            enderdragon: { xp: 100, apex: true, bonusItem: 'ender', bonusCount: 4 },
+            sirenhead: { xp: 72, apex: true, bonusItem: 'iron_ingot', bonusCount: 5 },
+            househead: { xp: 80, apex: true, bonusItem: 'wood', bonusCount: 12 }
         };
         const reward = bossRewards[mobType];
         if (reward) {
@@ -609,8 +612,19 @@ function syncModeUI() {
 
 function updateDimensionBadgeUI() {
     const badge = document.getElementById('dimension-badge');
+    const textEl = document.getElementById('dimension-badge-text');
     if (!badge) return;
-    badge.style.display = currentDimension === 'nether' ? 'inline-flex' : 'none';
+    if (currentDimension === 'overworld') {
+        badge.style.display = 'none';
+        badge.classList.remove('end-dimension');
+        return;
+    }
+    badge.style.display = 'inline-flex';
+    const isEnd = currentDimension === 'end';
+    badge.classList.toggle('end-dimension', isEnd);
+    if (textEl) {
+        textEl.textContent = isEnd ? 'Dunia The End' : 'Dunia Nether';
+    }
 }
 
 function loadModeState(mode) {
@@ -1247,6 +1261,8 @@ const INTERACTIVE_PROMPT_LABELS = {
     crafting: '[Klik Kanan / .] Meja Crafting',
     enchanting_table: '[Klik Kanan / .] Meja Enchant',
     end_portal_frame: '[Klik Kanan / .] Pasang Mata Ender',
+    nether_portal: '[Klik Kanan / Masuk] Portal Nether',
+    end_portal: '[Klik Kanan / Masuk] Portal The End',
     lever: '[Klik Kanan / .] Saklar',
     button: '[Klik Kanan / .] Tekan Tombol',
     dispenser: '[Klik Kanan / .] Aktifkan Dispenser',
@@ -1280,9 +1296,13 @@ function mountMinecart(cart) {
 }
 
 function tryActivateNetherPortalAround(cx, cy, cz) {
-    const probes = [{ x: cx, y: cy, z: cz }];
-    for (const d of Object.values(DIRECTION_VECTORS)) {
-        probes.push({ x: cx + d.x, y: cy + d.y, z: cz + d.z });
+    const probes = [];
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+                probes.push({ x: cx + dx, y: cy + dy, z: cz + dz });
+            }
+        }
     }
     for (const p of probes) {
         const frame = findNetherPortalFrame(world.boundGetBlockAt, p.x, p.y, p.z);
@@ -1301,7 +1321,7 @@ function tryActivateNetherPortalAround(cx, cy, cz) {
             for (const cell of frame.interior) {
                 world.spawnCropParticles(cell.x, cell.y + 0.5, cell.z, 0xc084fc);
             }
-            game.showNotification('Portal Nether menyala! Masuk ke portal untuk berpindah ke Nether.');
+            game.showNotification('Portal Nether menyala! Masuki portal atau klik kanan untuk berpindah ke Nether.');
             return true;
         }
     }
@@ -1353,23 +1373,33 @@ function cleanupBrokenNetherPortalsAround(cx, cy, cz) {
     }
 }
 
+function findEndPortalRingNear(fx, fy, fz) {
+    for (const [ox, oz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const ring = findCompletedEndPortalRing(world.boundGetBlockAt, fx + ox, fy, fz + oz);
+        if (ring) return ring;
+    }
+    return null;
+}
+
+function isEndPortalCellInCompletedRing(bx, by, bz) {
+    for (let step = 1; step <= 4; step++) {
+        if (world.getBlockAt(bx - step, by, bz) !== 'end_portal_frame_on') continue;
+        const ring = findCompletedEndPortalRing(world.boundGetBlockAt, bx - step, by, bz);
+        if (ring && ring.interior.some(c => c.x === bx && c.y === by && c.z === bz)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function cleanupBrokenEndPortalsAround(cx, cy, cz) {
     let changed = false;
-    for (let dx = -4; dx <= 4; dx++) {
-        for (let dz = -4; dz <= 4; dz++) {
+    for (let dx = -5; dx <= 5; dx++) {
+        for (let dz = -5; dz <= 5; dz++) {
             const bx = cx + dx;
             const bz = cz + dz;
             if (normalizeBlockType(world.getBlockAt(bx, cy, bz)) !== 'end_portal') continue;
-            let valid = false;
-            for (let rx = -1; rx <= 1 && !valid; rx++) {
-                for (let rz = -1; rz <= 1 && !valid; rz++) {
-                    const ring = findCompletedEndPortalRing(world.boundGetBlockAt, bx + rx + 2, cy, bz + rz);
-                    if (ring && ring.interior.some(c => c.x === bx && c.y === cy && c.z === bz)) {
-                        valid = true;
-                    }
-                }
-            }
-            if (!valid) {
+            if (!isEndPortalCellInCompletedRing(bx, cy, bz)) {
                 world.removeBlock(bx, cy, bz, true, true);
                 changed = true;
             }
@@ -1380,7 +1410,8 @@ function cleanupBrokenEndPortalsAround(cx, cy, cz) {
     }
 }
 
-function travelThroughNetherPortal() {
+function travelToDimension(targetDimension) {
+    if (!targetDimension || targetDimension === currentDimension) return;
     saveAllState(true);
 
     game.mobs.forEach(mob => mob.cleanupMesh?.());
@@ -1395,10 +1426,8 @@ function travelThroughNetherPortal() {
 
     if (currentDimension === 'overworld') {
         overworldReturnPos = { x: player.position.x, y: player.position.y, z: player.position.z };
-        currentDimension = 'nether';
-    } else {
-        currentDimension = 'overworld';
     }
+    currentDimension = targetDimension;
 
     const keys = getModeStorageKeys(gameMode, currentDimension);
     const loadedWorld = world.load(keys.world);
@@ -1413,6 +1442,8 @@ function travelThroughNetherPortal() {
         game.chests = {};
         if (currentDimension === 'nether') {
             world.generateNetherTerrain();
+        } else if (currentDimension === 'end') {
+            world.generateEndTerrain();
         } else if (gameMode === GAME_MODES.SURVIVAL) {
             world.generateOneBlockTerrain('grass');
         } else if (gameMode === GAME_MODES.SKYBLOCK) {
@@ -1426,17 +1457,19 @@ function travelThroughNetherPortal() {
     gameRenderer.setDimensionTheme(currentDimension);
     updateDimensionBadgeUI();
 
-    if (currentDimension === 'nether') {
+    if (currentDimension === 'nether' || currentDimension === 'end') {
+        const landX = 0;
+        const landZ = currentDimension === 'end' ? 4.5 : 1.8;
         let landY = 7;
         for (let y = world.height - 4; y >= 1; y--) {
-            if (isSolidBlock(world.getBlockAt(0, y, 0))) {
+            if (isSolidBlock(world.getBlockAt(landX, y, Math.round(landZ)))) {
                 landY = y + 0.6;
                 break;
             }
         }
-        player.position.set(0, landY, 0.5);
+        player.position.set(landX, landY, landZ);
     } else if (overworldReturnPos) {
-        player.position.set(overworldReturnPos.x, overworldReturnPos.y, overworldReturnPos.z + 1.4);
+        player.position.set(overworldReturnPos.x, overworldReturnPos.y, overworldReturnPos.z + 1.8);
     } else {
         player.respawn();
     }
@@ -1448,35 +1481,74 @@ function travelThroughNetherPortal() {
     syncLaserBeams();
     if (hasGameStarted) {
         spawnInitialMobs();
+        if (currentDimension === 'end' && !game.mobs.some(m => m.type === 'enderdragon')) {
+            if (!isCharacterEnabled('enderdragon')) {
+                characterSettings.enderdragon = true;
+                saveCharacterSettings();
+                renderCharacterToggleUI();
+            }
+            game.mobs.push(new EnderDragon(0, 15.0, -6.0, scene, world, game));
+        }
     }
     sounds.playEnchantSound();
-    flashScreen(currentDimension === 'nether' ? 'rgba(168, 85, 247, 0.45)' : 'rgba(56, 189, 248, 0.35)', 120, 350);
-    game.showNotification(
-        currentDimension === 'nether'
-            ? 'Selamat datang di Dunia Nether! Masuki portal untuk kembali ke Overworld.'
-            : 'Kembali ke Dunia Overworld!'
-    );
+    const flashColor = currentDimension === 'nether'
+        ? 'rgba(168, 85, 247, 0.45)'
+        : (currentDimension === 'end' ? 'rgba(45, 212, 191, 0.45)' : 'rgba(56, 189, 248, 0.35)');
+    flashScreen(flashColor, 120, 350);
+    const arrivalMsg = currentDimension === 'nether'
+        ? 'Selamat datang di Dunia Nether! Masuki atau klik kanan portal untuk kembali.'
+        : (currentDimension === 'end'
+            ? 'Selamat datang di Dunia The End! Kalahkan Ender Dragon dan kembali lewat Portal.'
+            : 'Kembali ke Dunia Overworld!');
+    game.showNotification(arrivalMsg);
+}
+
+function findPortalTypeAtPlayer() {
+    const px = player.position.x;
+    const pz = player.position.z;
+    const checkHeights = [
+        Math.round(player.position.y - 0.35),
+        Math.round(player.position.y + 0.25),
+        Math.round(player.position.y + 1.2)
+    ];
+    for (const dx of [-0.28, 0, 0.28]) {
+        for (const dz of [-0.28, 0, 0.28]) {
+            const gx = Math.round(px + dx);
+            const gz = Math.round(pz + dz);
+            for (const gy of checkHeights) {
+                const base = normalizeBlockType(world.getBlockAt(gx, gy, gz));
+                if (base === 'end_portal' || base === 'nether_portal') {
+                    return base;
+                }
+            }
+        }
+    }
+    return null;
 }
 
 function checkNetherPortalTeleport(dt) {
+    if (currentDimension === 'end' && player.position.y < -6) {
+        player.position.set(0, 8.0, 4.5);
+        player.velocity.set(0, 0, 0);
+        game.showNotification('Terjatuh di The End — kembali ke pulau utama!');
+        return;
+    }
+
     if (portalCooldown > 0) {
         portalCooldown = Math.max(0, portalCooldown - dt);
         portalChargeTimer = 0;
         return;
     }
 
-    const px = Math.round(player.position.x);
-    const pz = Math.round(player.position.z);
-    const feetY = Math.round(player.position.y + 0.2);
-    const headY = Math.round(player.position.y + 1.3);
-    const inPortal =
-        normalizeBlockType(world.getBlockAt(px, feetY, pz)) === 'nether_portal' ||
-        normalizeBlockType(world.getBlockAt(px, headY, pz)) === 'nether_portal';
-
-    if (inPortal) {
+    const portalType = findPortalTypeAtPlayer();
+    if (portalType) {
         portalChargeTimer += dt;
-        if (portalChargeTimer >= 0.75) {
-            travelThroughNetherPortal();
+        if (portalChargeTimer >= 0.28) {
+            if (portalType === 'end_portal') {
+                travelToDimension(currentDimension === 'end' ? 'overworld' : 'end');
+            } else {
+                travelToDimension(currentDimension === 'nether' ? 'overworld' : 'nether');
+            }
         }
     } else {
         portalChargeTimer = Math.max(0, portalChargeTimer - dt * 2.0);
@@ -1789,63 +1861,67 @@ function triggerLuckyEvent(x, y, z) {
     }
 }
 
-function handleBlockDig(targetPos) {
-    const { x: tx, y: ty, z: tz } = targetPos;
+function breakSingleBlockAt(tx, ty, tz, mining, isSplash = false, suppressMeshUpdate = false) {
     const blockType = world.getBlockAt(tx, ty, tz);
-    if (!blockType) return;
+    if (!blockType) return false;
 
     const baseType = normalizeBlockType(blockType);
+    if (isSplash) {
+        if (ty <= 0 || baseType === 'water' || baseType === 'lava' || baseType === 'piston_head' || baseType === 'nether_portal' || baseType === 'end_portal') {
+            return false;
+        }
+    }
+
     if (baseType === 'tnt') {
-        world.removeBlock(tx, ty, tz, true);
+        world.removeBlock(tx, ty, tz, true, suppressMeshUpdate);
         game.tnts.push(new PrimedTNT(tx, ty, tz, scene, world, game));
         onWorldTopologyChanged(tx, ty, tz);
-        return;
+        return true;
     }
 
     if (baseType === 'piston_head') {
         const parsedHead = parseBlockState(blockType);
         const dir = DIRECTION_VECTORS[parsedHead.facing] || DIRECTION_VECTORS.up;
-        world.removeBlock(tx, ty, tz);
+        world.removeBlock(tx, ty, tz, false, suppressMeshUpdate);
         const px = tx - dir.x;
         const py = ty - dir.y;
         const pz = tz - dir.z;
         const parentBlock = world.getBlockAt(px, py, pz);
         if (parentBlock && normalizeBlockType(parentBlock) === 'piston') {
-            world.removeBlock(px, py, pz, true);
+            world.removeBlock(px, py, pz, true, suppressMeshUpdate);
             addItemToInventory('piston', 1);
             onWorldTopologyChanged(px, py, pz);
         }
         onWorldTopologyChanged(tx, ty, tz);
-        return;
+        return true;
     }
 
-    const mining = getMiningStats(getActiveHeldItem());
     let blockDestroyed = false;
 
     if (baseType === 'obsidian') {
         const coordKey = `${tx},${ty},${tz}`;
         game.blockHits[coordKey] = (game.blockHits[coordKey] || 0) + mining.hitPower;
         world.spawnBlockBreakParticles(tx, ty, tz, 'obsidian');
-        sounds.playDigSound();
+        if (!isSplash) sounds.playDigSound();
 
         const progress = Math.min(8, game.blockHits[coordKey]);
         if (progress >= 8) {
-            world.removeBlock(tx, ty, tz);
+            world.removeBlock(tx, ty, tz, isSplash, suppressMeshUpdate);
             delete game.blockHits[coordKey];
             blockDestroyed = true;
-        } else {
+        } else if (!isSplash) {
             game.showNotification(`Menambang Obsidian (${progress}/8)`);
         }
     } else if (baseType === 'lucky') {
-        world.removeBlock(tx, ty, tz);
+        world.removeBlock(tx, ty, tz, isSplash, suppressMeshUpdate);
         triggerLuckyEvent(tx, ty, tz);
         blockDestroyed = true;
     } else {
-        world.removeBlock(tx, ty, tz);
+        world.removeBlock(tx, ty, tz, isSplash, suppressMeshUpdate);
         blockDestroyed = true;
     }
 
-    if (!blockDestroyed) return;
+    if (!blockDestroyed) return false;
 
     if (baseType === 'piston') {
         const parsedPiston = parseBlockState(blockType);
@@ -1855,7 +1931,7 @@ function handleBlockDig(targetPos) {
             const hy = ty + dir.y;
             const hz = tz + dir.z;
             if (normalizeBlockType(world.getBlockAt(hx, hy, hz)) === 'piston_head') {
-                world.removeBlock(hx, hy, hz, true);
+                world.removeBlock(hx, hy, hz, true, suppressMeshUpdate);
                 onWorldTopologyChanged(hx, hy, hz);
             }
         }
@@ -1951,7 +2027,9 @@ function handleBlockDig(targetPos) {
         cleanupBrokenEndPortalsAround(tx, ty, tz);
     }
 
-    onWorldTopologyChanged(tx, ty, tz);
+    if (!suppressMeshUpdate) {
+        onWorldTopologyChanged(tx, ty, tz);
+    }
 
     if (
         isOneBlockMode() &&
@@ -1978,6 +2056,33 @@ function handleBlockDig(targetPos) {
             game.showNotification(`Hadiah 1 Blok (${oneBlockMined}): +${bonus.count} ${getItemName(bonus.type)}!`);
         }
     }
+
+    return true;
+}
+
+function handleBlockDig(targetPos, normal = null) {
+    const mining = getMiningStats(getActiveHeldItem());
+    if (mining.drillArea > 0) {
+        const targets = getDrillTargetPositions(targetPos, normal);
+        const brokenCoords = [];
+        for (let i = 0; i < targets.length; i++) {
+            const pt = targets[i];
+            if (breakSingleBlockAt(pt.x, pt.y, pt.z, mining, i > 0, true)) {
+                brokenCoords.push(pt);
+            }
+        }
+        if (brokenCoords.length > 0) {
+            world.updateMesh();
+            sounds.playDigSound();
+            for (const pt of brokenCoords) {
+                world.spawnBlockBreakParticles(pt.x, pt.y, pt.z, 'stone');
+                onWorldTopologyChanged(pt.x, pt.y, pt.z);
+            }
+        }
+        return;
+    }
+
+    breakSingleBlockAt(targetPos.x, targetPos.y, targetPos.z, mining, false, false);
 }
 
 const SPAWN_EGG_DEFS = {
@@ -2004,6 +2109,8 @@ const SPAWN_EGG_DEFS = {
     spawn_enderman: { mobType: 'enderman', cls: Enderman, yOffset: 0.5, roar: null, color: 0xa855f7, message: 'Enderman muncul!' },
     spawn_blaze: { mobType: 'blaze', cls: Blaze, yOffset: 1.5, roar: 'sky', color: 0xf59e0b, message: 'Blaze menyala muncul!' },
     spawn_enderdragon: { mobType: 'enderdragon', cls: EnderDragon, skyMinY: 13.0, roar: 'sky', color: 0xc026d3, message: 'Ender Dragon muncul di langit!' },
+    spawn_sirenhead: { mobType: 'sirenhead', cls: SirenHead, yOffset: 0.5, roar: 'sky', color: 0x5c2a24, message: 'Siren Head muncul!' },
+    spawn_househead: { mobType: 'househead', cls: HouseHead, yOffset: 0.5, roar: 'train', color: 0x78350f, message: 'House Head merayap muncul!' },
     spawn_redsun: { mobType: 'redsun', cls: RedSun, skyMinY: 12.0, roar: 'celestial', color: 0xff2a6d, message: 'Red Sun muncul di langit!' },
     spawn_lunarmoon: { mobType: 'lunarmoon', cls: LunarMoon, skyMinY: 12.0, roar: 'celestial', color: 0xef4444, message: 'Lunar Moon muncul di langit!' },
     spawn_cursedthomas: { mobType: 'cursedthomas', cls: CursedThomas, yOffset: 0.5, roar: 'train', color: 0x0ea5e9, message: 'Cursed Thomas dipanggil!' }
@@ -2039,7 +2146,7 @@ function handlePrimaryAction() {
     if (target.type === 'mob') {
         performAttack(target.mob);
     } else if (target.type === 'block') {
-        handleBlockDig(target.targetPos);
+        handleBlockDig(target.targetPos, target.normal);
     }
 }
 
@@ -2123,6 +2230,14 @@ function handleSecondaryAction() {
         onWorldTopologyChanged(targetPos.x, targetPos.y, targetPos.z);
         return;
     }
+    if (targetedBase === 'nether_portal') {
+        travelToDimension(currentDimension === 'nether' ? 'overworld' : 'nether');
+        return;
+    }
+    if (targetedBase === 'end_portal') {
+        travelToDimension(currentDimension === 'end' ? 'overworld' : 'end');
+        return;
+    }
     if (targetedBase === 'obsidian' && tryActivateNetherPortalAround(targetPos.x, targetPos.y, targetPos.z)) {
         return;
     }
@@ -2138,32 +2253,34 @@ function handleSecondaryAction() {
     if (targetedBase === 'end_portal_frame') {
         if (blockToPlace === 'eye_of_ender') {
             const parsedFrame = parseBlockState(targetedBlockType);
-            if (parsedFrame.active) {
-                sounds.playClickSound();
-                game.showNotification('End Portal Frame ini sudah memiliki Mata Ender.');
-                return;
-            }
-            world.addBlock(targetPos.x, targetPos.y, targetPos.z, 'end_portal_frame_on', true);
-            sounds.playEnchantSound();
-            world.spawnCropParticles(targetPos.x, targetPos.y + 0.65, targetPos.z, 0x10b981);
-            if (isSurvivalRulesMode() && heldSlotIdx !== null) {
-                const slotItem = player.inventory[heldSlotIdx];
-                if (slotItem && slotItem.type === 'eye_of_ender') {
-                    slotItem.count--;
-                    if (slotItem.count <= 0) {
-                        player.inventory[heldSlotIdx] = null;
-                        if (equippedBagSlot === heldSlotIdx) equippedBagSlot = null;
+            const wasActive = parsedFrame.active;
+            if (!wasActive) {
+                world.addBlock(targetPos.x, targetPos.y, targetPos.z, 'end_portal_frame_on', true);
+                sounds.playEnchantSound();
+                world.spawnCropParticles(targetPos.x, targetPos.y + 0.65, targetPos.z, 0x10b981);
+                if (isSurvivalRulesMode() && heldSlotIdx !== null) {
+                    const slotItem = player.inventory[heldSlotIdx];
+                    if (slotItem && slotItem.type === 'eye_of_ender') {
+                        slotItem.count--;
+                        if (slotItem.count <= 0) {
+                            player.inventory[heldSlotIdx] = null;
+                            if (equippedBagSlot === heldSlotIdx) equippedBagSlot = null;
+                        }
+                        updateInventoryUI();
                     }
-                    updateInventoryUI();
                 }
             }
-            const ring = findCompletedEndPortalRing(world.boundGetBlockAt, targetPos.x, targetPos.y, targetPos.z);
+            const ring = findEndPortalRingNear(targetPos.x, targetPos.y, targetPos.z);
             if (ring) {
+                let filledAny = false;
                 for (const cell of ring.interior) {
-                    world.addBlock(cell.x, cell.y, cell.z, 'end_portal', true, true);
+                    if (normalizeBlockType(world.getBlockAt(cell.x, cell.y, cell.z)) !== 'end_portal') {
+                        world.addBlock(cell.x, cell.y, cell.z, 'end_portal', true, true);
+                        filledAny = true;
+                    }
                     world.spawnCropParticles(cell.x, cell.y + 0.6, cell.z, 0xc084fc);
                 }
-                world.updateMesh();
+                if (filledAny) world.updateMesh();
                 const hasDragon = game.mobs.some(m => m.type === 'enderdragon');
                 if (!hasDragon) {
                     if (!isCharacterEnabled('enderdragon')) {
@@ -2174,7 +2291,12 @@ function handleSecondaryAction() {
                     game.mobs.push(new EnderDragon(ring.centerX, Math.max(14.0, ring.centerY + 8.0), ring.centerZ, scene, world, game));
                     sounds.playMonsterRoarSound('sky');
                 }
-                game.showNotification('End Portal aktif! Ender Dragon terpanggil!');
+                game.showNotification('End Portal aktif! Masuki atau klik kanan portal untuk ke Dunia The End!');
+                return;
+            }
+            if (wasActive) {
+                sounds.playClickSound();
+                game.showNotification('End Portal Frame ini sudah memiliki Mata Ender.');
             } else {
                 game.showNotification('Mata Ender dipasang pada End Portal Frame.');
             }
@@ -2569,6 +2691,8 @@ const LAND_MOB_CLASSES = {
     cursedthomas: CursedThomas,
     sandworm: Sandworm,
     whaleeater: WhaleEater,
+    sirenhead: SirenHead,
+    househead: HouseHead,
     jj: JJ,
     mikey: Mikey,
     bananakid: BananaKid,
@@ -2642,7 +2766,7 @@ function spawnMob(type) {
         return;
     }
 
-    if (isSurvivalRulesMode() || currentDimension === 'nether') {
+    if (isSurvivalRulesMode() || currentDimension === 'nether' || currentDimension === 'end') {
         const spot = findSurvivalIslandSpawnSpot();
         const MobCls = LAND_MOB_CLASSES[type];
         if (MobCls) {
@@ -2671,7 +2795,7 @@ function spawnMob(type) {
             z = minBeachZ + Math.floor(Math.random() * Math.max(1, maxBeachZ - minBeachZ + 1));
             if (Math.hypot(x, z) >= 16) break;
         }
-    } else if (type === 'traineater' || type === 'charles' || type === 'cursedthomas' || type === 'sandworm') {
+    } else if (type === 'traineater' || type === 'charles' || type === 'cursedthomas' || type === 'sandworm' || type === 'sirenhead' || type === 'househead') {
         const minClear = type === 'traineater' ? 16 : 20;
         for (let attempt = 0; attempt < 12 && Math.hypot(x, z) < minClear; attempt++) {
             x = Math.floor((Math.random() - 0.5) * (world.width - 12));

@@ -124,7 +124,9 @@ export const HOSTILE_MOBS = new Set([
     'whaleeater',
     'enderman',
     'blaze',
-    'enderdragon'
+    'enderdragon',
+    'sirenhead',
+    'househead'
 ]);
 
 /**
@@ -193,7 +195,7 @@ export function rollUndergroundBlock(oreRand, y = 5, obsidianRand = 1) {
 export function getEquipmentCategory(type) {
     if (!type) return null;
     if (type.startsWith('sword_')) return 'sword';
-    if (type.startsWith('pickaxe_')) return 'pickaxe';
+    if (type.startsWith('pickaxe_') || type === 'hand_drill') return 'pickaxe';
     if (type === 'bow') return 'bow';
     if (
         type.startsWith('helmet_') ||
@@ -789,6 +791,10 @@ export function getMeleeStats(heldItem) {
         else if (heldItem.type === 'pickaxe_stone') damage = 28;
         else if (heldItem.type === 'pickaxe_iron') damage = 30;
         else if (heldItem.type === 'pickaxe_diamond') damage = 36;
+        else if (heldItem.type === 'hand_drill') {
+            damage = 46;
+            knockback = 7.0;
+        }
 
         const ench = getItemEnchants(heldItem);
         if (ench.sharpness) {
@@ -821,12 +827,17 @@ export function getMiningStats(heldItem) {
     let bonusDropChance = 0;
     let fortuneLevel = 0;
     let silkTouch = false;
+    let drillArea = 0;
 
     if (heldItem) {
         if (heldItem.type === 'pickaxe_wood') hitPower = 1.5;
         else if (heldItem.type === 'pickaxe_stone') hitPower = 2;
         else if (heldItem.type === 'pickaxe_iron') hitPower = 3;
         else if (heldItem.type === 'pickaxe_diamond') hitPower = 4;
+        else if (heldItem.type === 'hand_drill') {
+            hitPower = 6;
+            drillArea = 1;
+        }
 
         const ench = getItemEnchants(heldItem);
         const eff = ench.efficiency || 0;
@@ -843,7 +854,32 @@ export function getMiningStats(heldItem) {
         }
     }
 
-    return { hitPower, bonusDropChance, fortuneLevel, silkTouch };
+    return { hitPower, bonusDropChance, fortuneLevel, silkTouch, drillArea };
+}
+
+export function getDrillTargetPositions(targetPos, normal = null) {
+    if (!targetPos) return [];
+    const ax = Math.abs(normal?.x || 0);
+    const ay = Math.abs(normal?.y || 0);
+    const az = Math.abs(normal?.z || 0);
+    let plane = 'y';
+    if (ax >= ay && ax >= az && ax > 0) plane = 'x';
+    else if (az >= ay && az >= ax && az > 0) plane = 'z';
+
+    const positions = [{ x: targetPos.x, y: targetPos.y, z: targetPos.z }];
+    for (let u = -1; u <= 1; u++) {
+        for (let v = -1; v <= 1; v++) {
+            if (u === 0 && v === 0) continue;
+            if (plane === 'x') {
+                positions.push({ x: targetPos.x, y: targetPos.y + u, z: targetPos.z + v });
+            } else if (plane === 'z') {
+                positions.push({ x: targetPos.x + u, y: targetPos.y + v, z: targetPos.z });
+            } else {
+                positions.push({ x: targetPos.x + u, y: targetPos.y, z: targetPos.z + v });
+            }
+        }
+    }
+    return positions;
 }
 
 export function getBowStats(bowItem) {
@@ -989,11 +1025,15 @@ export const HOTBAR_ITEMS = [
     { type: 'spawn_enderman', label: 'Enderman', key: 'F2', category: 'special', nameId: 'Telur Enderman' },
     { type: 'spawn_blaze', label: 'Blaze', key: 'F3', category: 'special', nameId: 'Telur Blaze' },
     { type: 'spawn_enderdragon', label: 'E. Dragon', key: 'F4', category: 'special', nameId: 'Telur Ender Dragon' },
+    { type: 'spawn_sirenhead', label: 'Siren Head', key: '<', category: 'special', nameId: 'Telur Siren Head' },
+    { type: 'spawn_househead', label: 'House Head', key: '>', category: 'special', nameId: 'Telur House Head' },
     { type: 'netherrack', label: 'Netherrack', key: 'F5', category: 'nature', nameId: 'Netherrack' },
     { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
     { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },
+    { type: 'end_stone', label: 'End Stone', key: 'PageDown', category: 'nature', nameId: 'Batu End' },
     { type: 'end_portal_frame', label: 'End Frame', key: 'F1', category: 'redstone', nameId: 'End Portal Frame' },
     { type: 'eye_of_ender', label: 'Mata Ender', key: 'PageUp', category: 'redstone', nameId: 'Mata Ender' },
+    { type: 'hand_drill', label: 'Bor Tangan', key: 'Insert', category: 'redstone', nameId: 'Bor Tangan' },
     { type: 'coal_ore', label: 'Coal Ore', key: 'K', category: 'mineral', nameId: 'Bijih Batu Bara' },
     { type: 'iron_ore', label: 'Iron Ore', key: 'J', category: 'mineral', nameId: 'Bijih Besi' },
     { type: 'gold_ore', label: 'Gold Ore', key: 'N', category: 'mineral', nameId: 'Bijih Emas' },
@@ -1179,6 +1219,16 @@ export const CRAFTING_RECIPES = [
         pattern: [' SC', 'S C', ' SC'],
         key: { S: 'stick', C: 'crop' },
         description: 'Senapan nuklir jarak jauh berdaya ledak tinggi. Mendukung Kekuatan, Hentakan, dan Aspek Api.'
+    }),
+    defineRecipe({
+        id: 'hand_drill',
+        category: 'weapon',
+        result: 'hand_drill',
+        resultName: 'Bor Tangan',
+        resultCount: 1,
+        pattern: [' D ', 'IDI', ' R '],
+        key: { D: 'diamond', I: 'iron_ingot', R: 'redstone' },
+        description: 'Menghancurkan 3x3 blok sekaligus dan memberikan 46 damage bor.'
     }),
 
     // Zirah Lengkap (Besi, Emas, Berlian)
@@ -2722,7 +2772,9 @@ export const CHARACTER_ROSTER = [
     { type: 'sandworm', name: 'Sandworm', group: 'boss', role: 'Boss', color: '#a16207', isUnique: true, isFriendly: false },
     { type: 'bloop', name: 'Bloop', group: 'boss', role: 'Boss', color: '#47687c', isUnique: true, isFriendly: false },
     { type: 'whaleeater', name: 'Whale Eater', group: 'boss', role: 'Boss', color: '#dc2626', isUnique: true, isFriendly: false },
-    { type: 'enderdragon', name: 'Ender Dragon', group: 'boss', role: 'Boss', color: '#c026d3', isUnique: true, isFriendly: false }
+    { type: 'enderdragon', name: 'Ender Dragon', group: 'boss', role: 'Boss', color: '#c026d3', isUnique: true, isFriendly: false },
+    { type: 'sirenhead', name: 'Siren Head', group: 'boss', role: 'Boss', color: '#5c2a24', isUnique: true, isFriendly: false },
+    { type: 'househead', name: 'House Head', group: 'boss', role: 'Boss', color: '#6b4423', isUnique: true, isFriendly: false }
 ];
 
 export function createDefaultCharacterSettings() {
@@ -2900,17 +2952,17 @@ export function findNetherPortalFrame(getBlockAt, sx, sy, sz) {
 
         let minU = su;
         let maxU = su;
-        while (maxU - minU + 1 < 6 && airUV(minU - 1, sy)) minU--;
-        while (maxU - minU + 1 < 6 && airUV(maxU + 1, sy)) maxU++;
+        while (maxU - minU + 1 < 8 && airUV(minU - 1, sy)) minU--;
+        while (maxU - minU + 1 < 8 && airUV(maxU + 1, sy)) maxU++;
 
         let minY = sy;
         let maxY = sy;
-        while (maxY - minY + 1 < 6 && airUV(su, minY - 1)) minY--;
-        while (maxY - minY + 1 < 6 && airUV(su, maxY + 1)) maxY++;
+        while (maxY - minY + 1 < 8 && airUV(su, minY - 1)) minY--;
+        while (maxY - minY + 1 < 8 && airUV(su, maxY + 1)) maxY++;
 
         const width = maxU - minU + 1;
         const height = maxY - minY + 1;
-        if (width < 2 || width > 6 || height < 3 || height > 6) continue;
+        if (width < 2 || width > 8 || height < 2 || height > 8) continue;
 
         let valid = true;
         const interior = [];
@@ -2954,32 +3006,45 @@ export function findCompletedEndPortalRing(getBlockAt, fx, fy, fz) {
     if (typeof getBlockAt !== 'function') return null;
     if (getBlockAt(fx, fy, fz) !== 'end_portal_frame_on') return null;
 
-    const ringOffsets = [
-        [-1, -2], [0, -2], [1, -2],
-        [2, -1], [2, 0], [2, 1],
-        [-1, 2], [0, 2], [1, 2],
-        [-2, -1], [-2, 0], [-2, 1]
-    ];
+    const sizes = [3, 2, 1, 4];
+    for (const w of sizes) {
+        for (const d of sizes) {
+            const perimeterOffsets = [];
+            for (let x = 0; x < w; x++) {
+                perimeterOffsets.push([x, -1]);
+                perimeterOffsets.push([x, d]);
+            }
+            for (let z = 0; z < d; z++) {
+                perimeterOffsets.push([-1, z]);
+                perimeterOffsets.push([w, z]);
+            }
 
-    for (const [rx, rz] of ringOffsets) {
-        const cx = fx - rx;
-        const cz = fz - rz;
-        if (!ringOffsets.every(([ox, oz]) => getBlockAt(cx + ox, fy, cz + oz) === 'end_portal_frame_on')) {
-            continue;
-        }
-        const interior = [];
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dz = -1; dz <= 1; dz++) {
-                interior.push({ x: cx + dx, y: fy, z: cz + dz });
+            for (const [ox, oz] of perimeterOffsets) {
+                const minX = fx - ox;
+                const minZ = fz - oz;
+                if (!perimeterOffsets.every(([px, pz]) => getBlockAt(minX + px, fy, minZ + pz) === 'end_portal_frame_on')) {
+                    continue;
+                }
+                const interior = [];
+                for (let x = 0; x < w; x++) {
+                    for (let z = 0; z < d; z++) {
+                        interior.push({ x: minX + x, y: fy, z: minZ + z });
+                    }
+                }
+                return {
+                    centerX: minX + (w - 1) / 2,
+                    centerY: fy,
+                    centerZ: minZ + (d - 1) / 2,
+                    interior
+                };
             }
         }
-        return { centerX: cx, centerY: fy, centerZ: cz, interior };
     }
     return null;
 }
 
 export function getModeStorageKeys(mode, dimension = 'overworld') {
-    const dimSuffix = dimension === 'nether' ? '-nether' : '';
+    const dimSuffix = dimension === 'nether' ? '-nether' : (dimension === 'end' ? '-end' : '');
     if (mode === GAME_MODES.SURVIVAL) {
         return {
             world: `nizamcraft-save-survival${dimSuffix}`,

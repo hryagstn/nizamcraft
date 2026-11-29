@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { sounds } from '../utils/audio.js';
+import { textures } from '../utils/textures.js';
 import {
     normalizeBlockType,
     isSolidBlock,
@@ -860,6 +861,17 @@ export class Player {
             this.heldItem = group;
             this.heldItem.position.set(-0.02, 0.04, -0.06);
             this.heldItem.rotation.set(0.25, 0.45, 0.1);
+            this.handContainer.add(this.heldItem);
+        } else if (type === 'eye_of_ender') {
+            const eyeMat = new THREE.MeshLambertMaterial({
+                map: textures.eyeOfEnder,
+                emissive: new THREE.Color(0x059669),
+                emissiveIntensity: 0.65
+            });
+            const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.065), eyeMat);
+            this.heldItem = eyeMesh;
+            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.rotation.set(0.25, 0.45, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'minecart') {
             const cartGroup = new THREE.Group();

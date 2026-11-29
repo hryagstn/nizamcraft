@@ -2330,6 +2330,43 @@ textures.enderDragonWing = createPixelTexture((ctx) => {
     ctx.fillRect(10, 9, 4, 4);
 });
 
+// 78. Eye of Ender (Mata Ender) & End Portal Surface
+textures.eyeOfEnder = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#0d9488';
+    ctx.fillRect(1, 1, 14, 14);
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillRect(3, 3, 10, 10);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.fillRect(4, 4, 8, 8);
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(7, 4, 2, 8);
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fillRect(5, 5, 2, 2);
+});
+
+textures.endPortal = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#04030c';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#0f172a';
+    for (const [x, y, w, h] of [[1, 2, 6, 3], [8, 6, 6, 4], [2, 11, 7, 3]]) {
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = '#22d3ee';
+    for (const [x, y] of [[2, 3], [11, 2], [6, 9], [13, 12], [4, 14]]) {
+        ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = '#a855f7';
+    for (const [x, y] of [[4, 6], [9, 4], [12, 8], [3, 11], [10, 14]]) {
+        ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = '#34d399';
+    for (const [x, y] of [[7, 2], [1, 8], [14, 5], [8, 12]]) {
+        ctx.fillRect(x, y, 1, 1);
+    }
+});
+
 const BLOCK_TEXTURE_KEY = {
     grass: 'grassSide',
     dirt: 'dirt',
@@ -2337,6 +2374,8 @@ const BLOCK_TEXTURE_KEY = {
     cobblestone: 'cobblestone',
     obsidian: 'obsidian',
     end_portal_frame: 'endPortalFrameTop',
+    eye_of_ender: 'eyeOfEnder',
+    end_portal: 'endPortal',
     nether_portal: 'netherPortal',
     netherrack: 'netherrack',
     glowstone: 'glowstone',

@@ -1246,7 +1246,7 @@ const INTERACTIVE_PROMPT_LABELS = {
     chest: '[Klik Kanan / .] Buka Peti',
     crafting: '[Klik Kanan / .] Meja Crafting',
     enchanting_table: '[Klik Kanan / .] Meja Enchant',
-    end_portal_frame: '[Klik Kanan / .] Pasang / Lepas Eye of Ender',
+    end_portal_frame: '[Klik Kanan / .] Pasang Mata Ender',
     lever: '[Klik Kanan / .] Saklar',
     button: '[Klik Kanan / .] Tekan Tombol',
     dispenser: '[Klik Kanan / .] Aktifkan Dispenser',
@@ -1349,6 +1349,33 @@ function cleanupBrokenNetherPortalsAround(cx, cy, cz) {
         for (const pt of toClear) {
             world.removeBlock(pt.x, pt.y, pt.z, true, true);
         }
+        world.updateMesh();
+    }
+}
+
+function cleanupBrokenEndPortalsAround(cx, cy, cz) {
+    let changed = false;
+    for (let dx = -4; dx <= 4; dx++) {
+        for (let dz = -4; dz <= 4; dz++) {
+            const bx = cx + dx;
+            const bz = cz + dz;
+            if (normalizeBlockType(world.getBlockAt(bx, cy, bz)) !== 'end_portal') continue;
+            let valid = false;
+            for (let rx = -1; rx <= 1 && !valid; rx++) {
+                for (let rz = -1; rz <= 1 && !valid; rz++) {
+                    const ring = findCompletedEndPortalRing(world.boundGetBlockAt, bx + rx + 2, cy, bz + rz);
+                    if (ring && ring.interior.some(c => c.x === bx && c.y === cy && c.z === bz)) {
+                        valid = true;
+                    }
+                }
+            }
+            if (!valid) {
+                world.removeBlock(bx, cy, bz, true, true);
+                changed = true;
+            }
+        }
+    }
+    if (changed) {
         world.updateMesh();
     }
 }
@@ -1486,7 +1513,17 @@ function syncContextualHUD(target) {
         isCartPrompt = true;
     } else if (target?.type === 'block') {
         const base = normalizeBlockType(target.blockType);
-        if (INTERACTIVE_PROMPT_LABELS[base]) {
+        if (base === 'end_portal_frame') {
+            const activeItem = getActiveHeldItem()?.type || selectedBlockType;
+            if (parseBlockState(target.blockType).active) {
+                promptText = 'End Portal Frame (Mata Ender Aktif)';
+            } else if (activeItem === 'eye_of_ender') {
+                promptText = '[Klik Kanan / .] Pasang Mata Ender';
+                isInteractive = true;
+            } else {
+                promptText = 'Pegang Mata Ender untuk mengaktifkan';
+            }
+        } else if (INTERACTIVE_PROMPT_LABELS[base]) {
             promptText = INTERACTIVE_PROMPT_LABELS[base];
             isInteractive = true;
         } else if (activePlantTarget) {
@@ -1900,12 +1937,18 @@ function handleBlockDig(targetPos) {
         }
     }
 
-    if (itemToGive !== 'lucky') {
+    if (itemToGive !== 'lucky' && itemToGive !== 'end_portal' && itemToGive !== 'nether_portal') {
         addItemToInventory(itemToGive, dropCount);
+    }
+    if (blockType === 'end_portal_frame_on') {
+        addItemToInventory('eye_of_ender', 1);
     }
 
     if (baseType === 'obsidian' || baseType === 'nether_portal') {
         cleanupBrokenNetherPortalsAround(tx, ty, tz);
+    }
+    if (baseType === 'end_portal_frame' || baseType === 'end_portal') {
+        cleanupBrokenEndPortalsAround(tx, ty, tz);
     }
 
     onWorldTopologyChanged(tx, ty, tz);
@@ -2037,6 +2080,11 @@ function handleSecondaryAction() {
             openEnchantMenu();
             return;
         }
+        if ((held ? held.type : selectedBlockType) === 'eye_of_ender') {
+            sounds.playClickSound();
+            game.showNotification('Arahkan Mata Ender ke End Portal Frame untuk mengaktifkan portal!');
+            return;
+        }
         sounds.playClickSound();
         return;
     }
@@ -2075,38 +2123,6 @@ function handleSecondaryAction() {
         onWorldTopologyChanged(targetPos.x, targetPos.y, targetPos.z);
         return;
     }
-    if (targetedBase === 'end_portal_frame') {
-        const parsedFrame = parseBlockState(targetedBlockType);
-        const nextActive = !parsedFrame.active;
-        const nextState = nextActive ? 'end_portal_frame_on' : 'end_portal_frame';
-        world.addBlock(targetPos.x, targetPos.y, targetPos.z, nextState, true);
-        sounds.playEnchantSound();
-        world.spawnCropParticles(targetPos.x, targetPos.y + 0.65, targetPos.z, 0x10b981);
-        if (nextActive) {
-            const ring = findCompletedEndPortalRing(world.boundGetBlockAt, targetPos.x, targetPos.y, targetPos.z);
-            if (ring) {
-                for (const cell of ring.interior) {
-                    world.spawnCropParticles(cell.x, cell.y + 0.6, cell.z, 0xc084fc);
-                }
-                const hasDragon = game.mobs.some(m => m.type === 'enderdragon');
-                if (!hasDragon) {
-                    if (!isCharacterEnabled('enderdragon')) {
-                        characterSettings.enderdragon = true;
-                        saveCharacterSettings();
-                        renderCharacterToggleUI();
-                    }
-                    game.mobs.push(new EnderDragon(ring.centerX, Math.max(14.0, ring.centerY + 8.0), ring.centerZ, scene, world, game));
-                    sounds.playMonsterRoarSound('sky');
-                }
-                game.showNotification('End Portal Ring 5x5 lengkap! Ender Dragon terpanggil!');
-            } else {
-                game.showNotification('Eye of Ender dipasang pada End Portal Frame.');
-            }
-        } else {
-            game.showNotification('Eye of Ender dilepas dari End Portal Frame.');
-        }
-        return;
-    }
     if (targetedBase === 'obsidian' && tryActivateNetherPortalAround(targetPos.x, targetPos.y, targetPos.z)) {
         return;
     }
@@ -2118,6 +2134,69 @@ function handleSecondaryAction() {
     }
 
     const blockToPlace = held ? held.type : selectedBlockType;
+
+    if (targetedBase === 'end_portal_frame') {
+        if (blockToPlace === 'eye_of_ender') {
+            const parsedFrame = parseBlockState(targetedBlockType);
+            if (parsedFrame.active) {
+                sounds.playClickSound();
+                game.showNotification('End Portal Frame ini sudah memiliki Mata Ender.');
+                return;
+            }
+            world.addBlock(targetPos.x, targetPos.y, targetPos.z, 'end_portal_frame_on', true);
+            sounds.playEnchantSound();
+            world.spawnCropParticles(targetPos.x, targetPos.y + 0.65, targetPos.z, 0x10b981);
+            if (isSurvivalRulesMode() && heldSlotIdx !== null) {
+                const slotItem = player.inventory[heldSlotIdx];
+                if (slotItem && slotItem.type === 'eye_of_ender') {
+                    slotItem.count--;
+                    if (slotItem.count <= 0) {
+                        player.inventory[heldSlotIdx] = null;
+                        if (equippedBagSlot === heldSlotIdx) equippedBagSlot = null;
+                    }
+                    updateInventoryUI();
+                }
+            }
+            const ring = findCompletedEndPortalRing(world.boundGetBlockAt, targetPos.x, targetPos.y, targetPos.z);
+            if (ring) {
+                for (const cell of ring.interior) {
+                    world.addBlock(cell.x, cell.y, cell.z, 'end_portal', true, true);
+                    world.spawnCropParticles(cell.x, cell.y + 0.6, cell.z, 0xc084fc);
+                }
+                world.updateMesh();
+                const hasDragon = game.mobs.some(m => m.type === 'enderdragon');
+                if (!hasDragon) {
+                    if (!isCharacterEnabled('enderdragon')) {
+                        characterSettings.enderdragon = true;
+                        saveCharacterSettings();
+                        renderCharacterToggleUI();
+                    }
+                    game.mobs.push(new EnderDragon(ring.centerX, Math.max(14.0, ring.centerY + 8.0), ring.centerZ, scene, world, game));
+                    sounds.playMonsterRoarSound('sky');
+                }
+                game.showNotification('End Portal aktif! Ender Dragon terpanggil!');
+            } else {
+                game.showNotification('Mata Ender dipasang pada End Portal Frame.');
+            }
+            return;
+        }
+        if (
+            !blockToPlace ||
+            getEquipmentCategory(blockToPlace) !== null ||
+            ['book', 'stick', 'lapis', 'coal', 'iron_ingot', 'gold_ingot'].includes(blockToPlace)
+        ) {
+            sounds.playClickSound();
+            game.showNotification('Pegang Mata Ender untuk mengaktifkan End Portal Frame!');
+            return;
+        }
+    }
+
+    if (blockToPlace === 'eye_of_ender') {
+        sounds.playClickSound();
+        game.showNotification('Arahkan Mata Ender ke End Portal Frame untuk mengaktifkan portal!');
+        return;
+    }
+
     if (!blockToPlace) {
         sounds.playClickSound();
         return;
@@ -3957,11 +4036,9 @@ function syncLaserBeams() {
 
 function triggerGravityBlocksAround(cx, cy, cz, radius = 1) {
     let unsupported = collectUnsupportedGravityBlocks(world.boundGetBlockAt, cx, cy, cz, radius, world.height - 1);
-    if (isSurvivalRulesMode() || currentDimension === 'nether') {
-        // In One Block Survival, SkyBlock, & Nether, floating structures stay suspended; only sand falls
+    if (isOneBlockMode()) {
         unsupported = unsupported.filter(
-            b => normalizeBlockType(b.type) === 'sand' &&
-                !(isOneBlockMode() && b.x === ONE_BLOCK_POS.x && b.y === ONE_BLOCK_POS.y && b.z === ONE_BLOCK_POS.z)
+            b => !(b.x === ONE_BLOCK_POS.x && b.y === ONE_BLOCK_POS.y && b.z === ONE_BLOCK_POS.z)
         );
     }
     if (unsupported.length === 0) return false;

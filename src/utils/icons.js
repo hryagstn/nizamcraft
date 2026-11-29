@@ -123,6 +123,8 @@ export const ITEM_CATALOG = {
     spawn_blaze: { name: 'Telur Blaze', icon: 'egg', color: '#f59e0b' },
     spawn_enderdragon: { name: 'Telur Ender Dragon', icon: 'egg', color: '#c026d3' },
     end_portal_frame: { name: 'End Portal Frame' },
+    eye_of_ender: { name: 'Mata Ender' },
+    end_portal: { name: 'End Portal' },
     nether_portal: { name: 'Portal Nether' },
     netherrack: { name: 'Netherrack' },
     glowstone: { name: 'Glowstone' },

@@ -45,6 +45,7 @@ export const PASSABLE_BLOCKS = new Set([
     'water',
     'lava',
     'nether_portal',
+    'end_portal',
     'crop',
     'rail',
     'powered_rail',
@@ -54,14 +55,13 @@ export const PASSABLE_BLOCKS = new Set([
     'lever'
 ]);
 
+export const GRAVITY_BLOCKS = new Set(['sand']);
 export const NON_GRAVITY_SOLID_BLOCKS = new Set(['piston_head']);
 
 export function isGravityBlock(type) {
     if (!type || !isSolidBlock(type)) return false;
     const parsed = parseBlockState(type);
-    if (NON_GRAVITY_SOLID_BLOCKS.has(parsed.base)) return false;
-    if (parsed.base === 'piston' && parsed.extended) return false;
-    return true;
+    return GRAVITY_BLOCKS.has(parsed.base);
 }
 
 export function shouldBlockFall(getBlockAt, x, y, z) {
@@ -993,6 +993,7 @@ export const HOTBAR_ITEMS = [
     { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
     { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },
     { type: 'end_portal_frame', label: 'End Frame', key: 'F1', category: 'redstone', nameId: 'End Portal Frame' },
+    { type: 'eye_of_ender', label: 'Mata Ender', key: 'PageUp', category: 'redstone', nameId: 'Mata Ender' },
     { type: 'coal_ore', label: 'Coal Ore', key: 'K', category: 'mineral', nameId: 'Bijih Batu Bara' },
     { type: 'iron_ore', label: 'Iron Ore', key: 'J', category: 'mineral', nameId: 'Bijih Besi' },
     { type: 'gold_ore', label: 'Gold Ore', key: 'N', category: 'mineral', nameId: 'Bijih Emas' },
@@ -1332,6 +1333,15 @@ export const CRAFTING_RECIPES = [
         pattern: ['GGG', 'GCG', 'GGG'],
         key: { G: 'gold_ingot', C: 'crop' },
         description: 'Memulihkan +50 HP seketika saat dimakan.'
+    }),
+    defineRecipe({
+        id: 'eye_of_ender',
+        category: 'magic',
+        result: 'eye_of_ender',
+        resultName: 'Mata Ender',
+        resultCount: 2,
+        shapeless: ['ender', 'magma'],
+        description: 'Dipasang pada 12 End Portal Frame (ring 5x5) untuk mengaktifkan End Portal.'
     }),
 
     // Mekanis & Blok Utilitas

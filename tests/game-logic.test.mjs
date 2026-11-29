@@ -68,6 +68,7 @@ import {
     HOSTILE_MOBS,
     SEA_BEACH_START_Z,
     SEA_START_Z,
+    GRAVITY_BLOCKS,
     isGravityBlock,
     shouldBlockFall,
     collectUnsupportedGravityBlocks,
@@ -392,7 +393,7 @@ test('World starts completely flat without trees, invalidates legacy pre-v2 save
     assert.equal(storageMap.has('nizamcraft-player'), false);
 
     // 2. Surface is flat grass land (z < 22), sandy beach (22..24), and deep sea (z >= 25) with zero trees
-    assert.equal(world.blockTypesList.length, 44);
+    assert.equal(world.blockTypesList.length, 45);
     for (let x = -world.width / 2; x < world.width / 2; x++) {
         for (let z = -world.depth / 2; z < world.depth / 2; z++) {
             assert.equal(world.getBlockAt(x, 0, z), 'obsidian');
@@ -778,51 +779,52 @@ test('minecart stays on open-end rails, launches from button trigger, and comple
     assert.equal(cycleRailShape(getBlockAt, 0, 7, 0, 'sw', true), 'se');
 });
 
-test('gravity blocks detach when lower support is removed for all relevant solid blocks and exclude attachments/extended pistons', () => {
-    for (const solidType of [
-        'grass', 'dirt', 'stone', 'wood', 'planks', 'obsidian', 'sand',
-        'tnt', 'chest', 'laser_e', 'saw', 'piston_e'
-    ]) {
-        assert.equal(isGravityBlock(solidType), true, `Expected ${solidType} to be gravity-enabled`);
-    }
+test('gravity blocks detach only for sand while structural blocks like obsidian portals stay suspended', () => {
+    assert.equal(GRAVITY_BLOCKS.has('sand'), true);
+    assert.equal(isGravityBlock('sand'), true, 'Expected sand to be gravity-enabled');
+
     for (const nonGravity of [
-        'water_source', 'lava_source', 'rail_ns', 'powered_rail_ew',
-        'redstone_on', 'lever_up', 'crop', 'piston_head_e', 'piston_e_extended'
+        'obsidian', 'stone', 'cobblestone', 'grass', 'dirt', 'wood', 'planks',
+        'end_portal_frame', 'end_portal_frame_on', 'netherrack', 'nether_brick',
+        'tnt', 'chest', 'laser_e', 'saw', 'piston_e', 'piston_head_e', 'piston_e_extended',
+        'water_source', 'lava_source', 'nether_portal_ew', 'end_portal',
+        'rail_ns', 'powered_rail_ew', 'redstone_on', 'lever_up', 'crop'
     ]) {
-        assert.equal(isGravityBlock(nonGravity), false, `Expected ${nonGravity} not to fall as a solid block`);
+        assert.equal(isGravityBlock(nonGravity), false, `Expected ${nonGravity} not to fall`);
     }
 
     const blocks = new Map();
     const key = (x, y, z) => `${x},${y},${z}`;
     const getBlockAt = (x, y, z) => blocks.get(key(x, y, z)) || null;
 
-    blocks.set(key(0, 0, 0), 'obsidian');
-    for (let y = 1; y <= 3; y++) blocks.set(key(0, y, 0), 'stone');
-    blocks.set(key(0, 4, 0), 'dirt');
-    blocks.set(key(0, 5, 0), 'dirt');
-    blocks.set(key(0, 6, 0), 'grass');
-    blocks.set(key(0, 7, 0), 'dirt');
-    blocks.set(key(0, 8, 0), 'stone');
-    blocks.set(key(0, 9, 0), 'wood');
-    blocks.set(key(0, 10, 0), 'chest');
-    blocks.set(key(0, 11, 0), 'laser_n');
+    // Standing 4x5 Obsidian Nether Portal frame (top lintel hovers over air at y=11)
+    for (const px of [10, 11]) {
+        blocks.set(key(px, 7, 0), 'obsidian');
+        blocks.set(key(px, 11, 0), 'obsidian');
+    }
+    for (let py = 8; py <= 10; py++) {
+        blocks.set(key(9, py, 0), 'obsidian');
+        blocks.set(key(12, py, 0), 'obsidian');
+    }
+    assert.equal(shouldBlockFall(getBlockAt, 10, 11, 0), false);
+    assert.deepEqual(collectUnsupportedGravityBlocks(getBlockAt, 10, 7, 0, 2, 23), []);
 
-    assert.equal(shouldBlockFall(getBlockAt, 0, 0, 0), false);
+    // Stacked sand column above stone falls once bottom stone support is removed
+    blocks.set(key(0, 6, 0), 'stone');
+    blocks.set(key(0, 7, 0), 'sand');
+    blocks.set(key(0, 8, 0), 'sand');
+    blocks.set(key(0, 9, 0), 'obsidian'); // Structural obsidian above sand must stay suspended
     assert.equal(shouldBlockFall(getBlockAt, 0, 7, 0), false);
     assert.deepEqual(collectUnsupportedGravityBlocks(getBlockAt, 0, 6, 0, 1, 23), []);
 
-    // Remove grass support block underneath mixed column
     blocks.delete(key(0, 6, 0));
     assert.equal(shouldBlockFall(getBlockAt, 0, 7, 0), true);
     const falling = collectUnsupportedGravityBlocks(getBlockAt, 0, 6, 0, 1, 23);
     assert.deepEqual(
         falling.map(b => [b.x, b.y, b.z, b.type]),
         [
-            [0, 7, 0, 'dirt'],
-            [0, 8, 0, 'stone'],
-            [0, 9, 0, 'wood'],
-            [0, 10, 0, 'chest'],
-            [0, 11, 0, 'laser_n']
+            [0, 7, 0, 'sand'],
+            [0, 8, 0, 'sand']
         ]
     );
 });
@@ -1812,19 +1814,22 @@ test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, an
         assert.equal(HOSTILE_MOBS.has(id), true, `Expected ${id} in HOSTILE_MOBS`);
     }
     assert.equal(PASSABLE_BLOCKS.has('nether_portal'), true);
+    assert.equal(PASSABLE_BLOCKS.has('end_portal'), true);
 
     const { ITEM_CATALOG } = await import('../src/utils/icons.js');
     const { textures } = await import('../src/utils/textures.js');
     const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
-    for (const type of ['end_portal_frame', 'netherrack', 'glowstone', 'nether_brick', 'spawn_enderman', 'spawn_blaze', 'spawn_enderdragon']) {
+    for (const type of ['end_portal_frame', 'eye_of_ender', 'netherrack', 'glowstone', 'nether_brick', 'spawn_enderman', 'spawn_blaze', 'spawn_enderdragon']) {
         assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
         assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
     }
+    assert.ok(ITEM_CATALOG.end_portal, 'Expected end_portal in ITEM_CATALOG');
+    assert.ok(CRAFTING_RECIPES.some(r => r.result === 'eye_of_ender'), 'Expected Mata Ender recipe in CRAFTING_RECIPES');
     const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
     assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
 
     for (const texKey of [
-        'endPortalFrameTop', 'endPortalFrameSide', 'netherPortal', 'netherrack',
+        'endPortalFrameTop', 'endPortalFrameSide', 'eyeOfEnder', 'endPortal', 'netherPortal', 'netherrack',
         'glowstone', 'netherBrick', 'endermanSkin', 'endermanFace',
         'blazeHead', 'blazeRod', 'enderDragonSkin', 'enderDragonWing'
     ]) {
@@ -1834,7 +1839,7 @@ test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, an
     const THREE = await import('three');
     const { World, BLOCK_TYPES } = await import('../src/world/world.js');
     const { Enderman, Blaze, EnderDragon, Minecart } = await import('../src/entities/mob.js');
-    for (const b of ['end_portal_frame', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick']) {
+    for (const b of ['end_portal_frame', 'end_portal', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick']) {
         assert.ok(BLOCK_TYPES[b], `Expected BLOCK_TYPES.${b}`);
     }
 
@@ -1904,6 +1909,10 @@ test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, an
     }
     const ring = findCompletedEndPortalRing(world.boundGetBlockAt, 2, 8, 0);
     assert.ok(ring && ring.interior.length === 9, 'Expected 5x5 active End Portal Frame ring to be detected');
+    for (const cell of ring.interior) {
+        assert.equal(world.addBlock(cell.x, cell.y, cell.z, 'end_portal', true, true), true);
+        assert.equal(world.getBlockAt(cell.x, cell.y, cell.z), 'end_portal');
+    }
 
     // Cornerless 10-obsidian 4x5 Nether Portal frame (valid!) vs incomplete frame (null)
     for (const px of [10, 11]) {

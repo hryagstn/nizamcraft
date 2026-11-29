@@ -103,12 +103,14 @@ export const BLOCK_TYPES = {
     nether_portal: { id: 42, name: 'Nether Portal', color: 0x9333ea },
     netherrack: { id: 43, name: 'Netherrack', color: 0x6e2626 },
     glowstone: { id: 44, name: 'Glowstone', color: 0xf5b82e },
-    nether_brick: { id: 45, name: 'Nether Brick', color: 0x3b161b }
+    nether_brick: { id: 45, name: 'Nether Brick', color: 0x3b161b },
+    end_portal: { id: 46, name: 'End Portal', color: 0x050b14 }
 };
 
 const TRANSPARENT_BASE_TYPES = new Set([
     'water',
     'nether_portal',
+    'end_portal',
     'leaf',
     'rail',
     'powered_rail',
@@ -146,7 +148,7 @@ export class World {
             'iron_ore', 'gold_ore', 'lapis_ore', 'bookshelf', 'chest', 'crafting',
             'enchanting_table', 'piston', 'rail', 'powered_rail', 'redstone',
             'laser', 'saw', 'pressure_plate', 'button', 'lever', 'dispenser',
-            'end_portal_frame', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
+            'end_portal_frame', 'end_portal', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
         ];
 
         this.highlightBox = null;
@@ -372,9 +374,17 @@ export class World {
         const frameTopMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameTop });
         const frameSideMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameSide });
         const endPortalEyeMat = new THREE.MeshLambertMaterial({
-            color: 0x10b981,
+            map: textures.eyeOfEnder,
             emissive: new THREE.Color(0x059669),
             emissiveIntensity: 0.75
+        });
+        const endPortalMat = new THREE.MeshLambertMaterial({
+            map: textures.endPortal,
+            emissive: new THREE.Color(0x0f766e),
+            emissiveIntensity: 0.9,
+            transparent: true,
+            opacity: 0.92,
+            side: THREE.DoubleSide
         });
         const netherPortalMat = new THREE.MeshLambertMaterial({
             map: textures.netherPortal,
@@ -394,6 +404,8 @@ export class World {
         const netherBrickMat = new THREE.MeshLambertMaterial({ map: textures.netherBrick });
 
         const geometry = new THREE.BoxGeometry(1, 1, 1);
+        const endPortalGeo = new THREE.BoxGeometry(1, 0.2, 1);
+        endPortalGeo.translate(0, 0.25, 0);
         const netherPortalGeo = new THREE.BoxGeometry(1, 1, 0.24);
         const endPortalEyeGeo = new THREE.BoxGeometry(0.36, 0.18, 0.36);
         endPortalEyeGeo.translate(0, 0.56, 0);
@@ -437,6 +449,7 @@ export class World {
             pressure_plate: plateGeo,
             button: buttonGeo,
             lever: leverGeo,
+            end_portal: endPortalGeo,
             nether_portal: netherPortalGeo
         };
 
@@ -481,6 +494,7 @@ export class World {
             lever: 2000,
             dispenser: 2000,
             end_portal_frame: 2000,
+            end_portal: 1000,
             nether_portal: 2000,
             netherrack: 45000,
             glowstone: 4000,
@@ -528,6 +542,7 @@ export class World {
             lever: [stoneMat, stoneMat, leverTopMat, stoneMat, stoneMat, stoneMat],
             dispenser: [stoneMat, stoneMat, stoneMat, stoneMat, dispenserFrontMat, stoneMat],
             end_portal_frame: [frameSideMat, frameSideMat, frameTopMat, frameSideMat, frameSideMat, frameSideMat],
+            end_portal: endPortalMat,
             nether_portal: netherPortalMat,
             netherrack: netherrackMat,
             glowstone: glowstoneMat,
@@ -539,7 +554,7 @@ export class World {
             const blockGeo = geometryConfigs[type] || geometry;
             const maxInst = maxCounts[type] || 2000;
             const instMesh = new THREE.InstancedMesh(blockGeo, mat, maxInst);
-            instMesh.castShadow = (type !== 'water' && type !== 'lava' && type !== 'nether_portal');
+            instMesh.castShadow = (type !== 'water' && type !== 'lava' && type !== 'nether_portal' && type !== 'end_portal');
             instMesh.receiveShadow = true;
             // Prevent Three.js from caching an empty boundingSphere (radius = -1) on meshes that start at count = 0
             instMesh.frustumCulled = false;

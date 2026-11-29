@@ -7,6 +7,7 @@ import {
     normalizeBlockType,
     parseBlockState,
     isSolidBlock,
+    PASSABLE_BLOCKS,
     checkGridAABB,
     rollUndergroundBlock,
     insertItemIntoSlots,
@@ -35,6 +36,8 @@ import {
     SKYBLOCK_TREE_POS,
     SKYBLOCK_CHEST_POS,
     createSkyblockStarterChestItems,
+    findNetherPortalFrame,
+    findCompletedEndPortalRing,
     ONE_BLOCK_PHASES,
     getOneBlockPhase,
     rollOneBlockType,
@@ -389,7 +392,7 @@ test('World starts completely flat without trees, invalidates legacy pre-v2 save
     assert.equal(storageMap.has('nizamcraft-player'), false);
 
     // 2. Surface is flat grass land (z < 22), sandy beach (22..24), and deep sea (z >= 25) with zero trees
-    assert.equal(world.blockTypesList.length, 39);
+    assert.equal(world.blockTypesList.length, 44);
     for (let x = -world.width / 2; x < world.width / 2; x++) {
         for (let z = -world.depth / 2; z < world.depth / 2; z++) {
             assert.equal(world.getBlockAt(x, 0, z), 'obsidian');
@@ -1341,12 +1344,12 @@ test('Senapan Nuklir deals massive AoE nuclear damage to hostiles without hurtin
     }
 });
 
-test('Character roster switch helpers default all 32 characters to OFF and filter spawns safely', () => {
-    assert.equal(CHARACTER_ROSTER.length, 32);
+test('Character roster switch helpers default all 35 characters to OFF and filter spawns safely', () => {
+    assert.equal(CHARACTER_ROSTER.length, 35);
     const rosterTypes = CHARACTER_ROSTER.map(c => c.type);
-    assert.equal(new Set(rosterTypes).size, 32, 'Expected 32 unique character types in CHARACTER_ROSTER');
+    assert.equal(new Set(rosterTypes).size, 35, 'Expected 35 unique character types in CHARACTER_ROSTER');
 
-    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'sandworm', 'optimus', 'bloop', 'whaleeater']) {
+    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon']) {
         assert.ok(rosterTypes.includes(id), `Expected ${id} in CHARACTER_ROSTER`);
     }
 
@@ -1373,7 +1376,7 @@ test('Character roster switch helpers default all 32 characters to OFF and filte
     assert.equal(eligibleBefore.includes('penduduk'), true, 'Non-unique enabled character can still spawn');
 
     const allOn = setAllCharactersEnabled(defaults, true);
-    assert.equal(countEnabledCharacters(allOn), 32);
+    assert.equal(countEnabledCharacters(allOn), 35);
     const allOff = setAllCharactersEnabled(allOn, false);
     assert.equal(countEnabledCharacters(allOff), 0);
 });
@@ -1802,4 +1805,130 @@ test('Whale Eater character registers as hostile crimson kraken boss with 8 tent
         scene.remove(p.mesh);
         p.material?.dispose();
     }
+});
+
+test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, and easy Minecart hitbox work', async () => {
+    for (const id of ['enderman', 'blaze', 'enderdragon']) {
+        assert.equal(HOSTILE_MOBS.has(id), true, `Expected ${id} in HOSTILE_MOBS`);
+    }
+    assert.equal(PASSABLE_BLOCKS.has('nether_portal'), true);
+
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const { textures } = await import('../src/utils/textures.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    for (const type of ['end_portal_frame', 'netherrack', 'glowstone', 'nether_brick', 'spawn_enderman', 'spawn_blaze', 'spawn_enderdragon']) {
+        assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
+        assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
+    }
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+
+    for (const texKey of [
+        'endPortalFrameTop', 'endPortalFrameSide', 'netherPortal', 'netherrack',
+        'glowstone', 'netherBrick', 'endermanSkin', 'endermanFace',
+        'blazeHead', 'blazeRod', 'enderDragonSkin', 'enderDragonWing'
+    ]) {
+        assert.ok(textures[texKey], `Expected textures.${texKey}`);
+    }
+
+    const THREE = await import('three');
+    const { World, BLOCK_TYPES } = await import('../src/world/world.js');
+    const { Enderman, Blaze, EnderDragon, Minecart } = await import('../src/entities/mob.js');
+    for (const b of ['end_portal_frame', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick']) {
+        assert.ok(BLOCK_TYPES[b], `Expected BLOCK_TYPES.${b}`);
+    }
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    let playerDamage = 0;
+    const mockGame = {
+        player: {
+            position: new THREE.Vector3(0, 7, 0),
+            velocity: new THREE.Vector3(),
+            width: 0.6,
+            height: 1.8,
+            takeDamage() { playerDamage++; }
+        },
+        mobs: [],
+        particles: [],
+        arrows: [],
+        showNotification() {},
+        onMobDefeated() {}
+    };
+
+    const enderman = new Enderman(10, 7, 0, scene, world, mockGame);
+    const blaze = new Blaze(0, 9, 4, scene, world, mockGame);
+    const dragon = new EnderDragon(0, 14, 6, scene, world, mockGame);
+    const cart = new Minecart(2, 7, 2, scene, world, mockGame);
+    mockGame.mobs.push(enderman, blaze, dragon, cart);
+
+    assert.equal(blaze.blazeRods.length, 12);
+    assert.ok(dragon.leftWing && dragon.rightWing && dragon.jawGroup);
+    assert.equal(dragon.tailSegments.length, 6);
+    assert.ok(cart.pickHitbox, 'Expected Minecart to include generous pickHitbox');
+
+    // Enderman teleports out of water when placed in ocean zone
+    enderman.position.set(0, 6.5, 30);
+    enderman.teleportCooldown = 0;
+    enderman.update(0.08);
+    assert.notEqual(Math.round(enderman.position.z), 30, 'Expected Enderman to teleport away from water');
+
+    // Blaze fires fireballs & Ender Dragon fires dragon fireballs
+    blaze.shootCooldown = 0;
+    dragon.shootCooldown = 0;
+    for (let i = 0; i < 6; i++) {
+        blaze.update(0.08);
+        dragon.update(0.08);
+    }
+    assert.ok(mockGame.arrows.some(a => a.isFireball), 'Expected Blaze to fire fireball projectiles');
+    assert.ok(mockGame.arrows.some(a => a.isDragonFireball), 'Expected Ender Dragon to fire dragon fireball projectiles');
+    assert.equal(playerDamage >= 0, true);
+
+    for (const arr of mockGame.arrows) arr.destroy();
+    for (const m of mockGame.mobs) m.cleanupMesh();
+    for (const p of mockGame.particles) {
+        scene.remove(p.mesh);
+        p.material?.dispose();
+    }
+
+    // End Portal 5x5 ring & Nether Portal obsidian frame validation
+    world.generateOneBlockTerrain('grass');
+    const ringCoords = [
+        [-1, -2], [0, -2], [1, -2],
+        [2, -1], [2, 0], [2, 1],
+        [-1, 2], [0, 2], [1, 2],
+        [-2, -1], [-2, 0], [-2, 1]
+    ];
+    for (const [rx, rz] of ringCoords) {
+        world.addBlock(rx, 8, rz, 'end_portal_frame_on', true, true);
+    }
+    const ring = findCompletedEndPortalRing(world.boundGetBlockAt, 2, 8, 0);
+    assert.ok(ring && ring.interior.length === 9, 'Expected 5x5 active End Portal Frame ring to be detected');
+
+    // Cornerless 10-obsidian 4x5 Nether Portal frame (valid!) vs incomplete frame (null)
+    for (const px of [10, 11]) {
+        world.addBlock(px, 10, 0, 'obsidian', true, true);
+        world.addBlock(px, 14, 0, 'obsidian', true, true);
+    }
+    for (let py = 11; py <= 13; py++) {
+        world.addBlock(9, py, 0, 'obsidian', true, true);
+        world.addBlock(12, py, 0, 'obsidian', true, true);
+    }
+    const frame = findNetherPortalFrame(world.boundGetBlockAt, 10, 11, 0);
+    assert.ok(frame && frame.axis === 'ew' && frame.interior.length === 6, 'Expected valid EW Nether Portal frame');
+
+    world.removeBlock(10, 14, 0, true, true);
+    assert.equal(findNetherPortalFrame(world.boundGetBlockAt, 10, 11, 0), null, 'Broken top frame should return null');
+
+    // Nether terrain & storage isolation
+    const netherKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'nether');
+    const overKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'overworld');
+    assert.equal(netherKeys.world, 'nizamcraft-save-nether');
+    assert.equal(netherKeys.player, overKeys.player, 'Player inventory carries between Overworld and Nether');
+
+    world.generateNetherTerrain();
+    assert.equal(world.getBlockAt(0, 6, 0), 'netherrack');
+    assert.equal(world.getBlockAt(0, 7, -3), 'obsidian');
+    assert.equal(world.getBlockAt(0, 8, -3), 'nether_portal_ew');
+    assert.equal(world.getBlockAt(12, 7, 0), 'nether_brick');
 });

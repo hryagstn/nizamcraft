@@ -9,7 +9,8 @@ import {
     TrainEater, SeaEater, Charles, InfectedOcean, InfectedSky,
     JJ, Mikey, BananaKid, Carrie, Buu, Cookie, Penduduk,
     RedSun, LunarMoon, CursedThomas,
-    Steve, Alex, Sandworm, Optimus, Bloop, WhaleEater
+    Steve, Alex, Sandworm, Optimus, Bloop, WhaleEater,
+    Enderman, Blaze, EnderDragon
 } from './entities/mob.js';
 import { PrimedTNT } from './entities/tnt.js';
 import { FallingBlock } from './entities/fallingBlock.js';
@@ -64,6 +65,8 @@ import {
     ONE_BLOCK_POS,
     SKYBLOCK_CHEST_POS,
     createSkyblockStarterChestItems,
+    findNetherPortalFrame,
+    findCompletedEndPortalRing,
     getOneBlockPhase,
     rollOneBlockType,
     rollOneBlockBonusItem,
@@ -129,7 +132,8 @@ const game = {
             cursedthomas: { xp: 48, apex: true, bonusItem: 'iron_ingot', bonusCount: 4 },
             sandworm: { xp: 60, apex: true, bonusItem: 'gold_ingot', bonusCount: 4 },
             bloop: { xp: 65, apex: true, bonusItem: 'emerald', bonusCount: 4 },
-            whaleeater: { xp: 68, apex: true, bonusItem: 'emerald', bonusCount: 4 }
+            whaleeater: { xp: 68, apex: true, bonusItem: 'emerald', bonusCount: 4 },
+            enderdragon: { xp: 100, apex: true, bonusItem: 'ender', bonusCount: 4 }
         };
         const reward = bossRewards[mobType];
         if (reward) {
@@ -149,6 +153,15 @@ const game = {
             this.showNotification(
                 `${mobType.toUpperCase()} tumbang. Dapat Buku Enchant (${ENCHANTMENTS[pick].name} ${ROMAN_NUMERALS[lvl]}), Berlian, dan +${reward.xp} XP.`
             );
+        } else if (mobType === 'enderman' || mobType === 'blaze') {
+            grantPlayerXp(18);
+            if (mobType === 'enderman') {
+                addItemToInventory('ender', 1 + (lootingLevel > 0 ? 1 : 0));
+            } else {
+                addItemToInventory('coal', 1 + lootingLevel);
+                if (Math.random() < 0.65) addItemToInventory('gold_ingot', 1);
+            }
+            this.showNotification(`${mobType.toUpperCase()} dikalahkan (+18 XP).`);
         } else if (mobType === 'zombie' || mobType === 'skeleton' || mobType === 'creeper') {
             grantPlayerXp(12);
             if (Math.random() < 0.4 + lootingLevel * 0.25) {
@@ -197,6 +210,10 @@ function loadSavedGameMode() {
 
 let gameMode = loadSavedGameMode();
 let oneBlockMined = 0;
+let currentDimension = 'overworld';
+let overworldReturnPos = null;
+let portalChargeTimer = 0;
+let portalCooldown = 0;
 
 function isOneBlockMode() {
     return gameMode === GAME_MODES.SURVIVAL;
@@ -468,7 +485,7 @@ if (playButton && playOverlay) {
 
 function saveAllState(silent = false) {
     flushCraftingGridToInventory();
-    const keys = getModeStorageKeys(gameMode);
+    const keys = getModeStorageKeys(gameMode, currentDimension);
     const worldSaved = world.save(keys.world);
     if (!worldSaved) {
         if (!silent) game.showNotification('Gagal menyimpan dunia.');
@@ -497,7 +514,7 @@ function saveAllState(silent = false) {
     }
 }
 
-function restorePlayerAndChests(keys = getModeStorageKeys(gameMode)) {
+function restorePlayerAndChests(keys = getModeStorageKeys(gameMode, currentDimension)) {
     try {
         const playerSaved = localStorage.getItem(keys.player);
         if (playerSaved) {
@@ -585,12 +602,24 @@ function syncModeUI() {
     }
 
     updateOneBlockBadgeUI();
+    updateDimensionBadgeUI();
     buildHotbarDOM();
     syncHeldVisual();
 }
 
+function updateDimensionBadgeUI() {
+    const badge = document.getElementById('dimension-badge');
+    if (!badge) return;
+    badge.style.display = currentDimension === 'nether' ? 'inline-flex' : 'none';
+}
+
 function loadModeState(mode) {
-    const keys = getModeStorageKeys(mode);
+    currentDimension = 'overworld';
+    overworldReturnPos = null;
+    portalChargeTimer = 0;
+    portalCooldown = 0;
+    gameRenderer.setDimensionTheme('overworld');
+    const keys = getModeStorageKeys(mode, 'overworld');
     oneBlockMined = 0;
     equippedBagSlot = null;
     activeHotbarIndex = 0;
@@ -684,7 +713,7 @@ function switchGameMode(nextMode) {
 
 function handleLoad() {
     craftGrid = Array(craftGridSize * craftGridSize).fill(null);
-    const keys = getModeStorageKeys(gameMode);
+    const keys = getModeStorageKeys(gameMode, currentDimension);
     if (world.load(keys.world)) {
         game.fallingBlocks.forEach(fb => fb.cleanup?.());
         game.fallingBlocks = [];
@@ -728,8 +757,13 @@ function handleReset() {
     player.ridingMinecart = null;
     oneBlockMined = 0;
     equippedBagSlot = null;
+    currentDimension = 'overworld';
+    overworldReturnPos = null;
+    portalChargeTimer = 0;
+    portalCooldown = 0;
+    gameRenderer.setDimensionTheme('overworld');
 
-    const keys = getModeStorageKeys(gameMode);
+    const keys = getModeStorageKeys(gameMode, 'overworld');
     if (isOneBlockMode()) {
         player.resetSurvivalInventory();
         world.reset(GAME_MODES.SURVIVAL, keys.world);
@@ -1212,6 +1246,7 @@ const INTERACTIVE_PROMPT_LABELS = {
     chest: '[Klik Kanan / .] Buka Peti',
     crafting: '[Klik Kanan / .] Meja Crafting',
     enchanting_table: '[Klik Kanan / .] Meja Enchant',
+    end_portal_frame: '[Klik Kanan / .] Pasang / Lepas Eye of Ender',
     lever: '[Klik Kanan / .] Saklar',
     button: '[Klik Kanan / .] Tekan Tombol',
     dispenser: '[Klik Kanan / .] Aktifkan Dispenser',
@@ -1220,6 +1255,206 @@ const INTERACTIVE_PROMPT_LABELS = {
     powered_rail: '[Klik Kanan / .] Putar Arah Rel (pegang Rel/Alat)',
     laser: '[Klik Kanan / .] Putar Arah Laser'
 };
+
+function findNearestBoardableMinecart(maxDist = 3.8) {
+    let best = null;
+    let bestDist = maxDist;
+    for (const mob of game.mobs) {
+        if (!mob || mob.type !== 'minecart' || mob.rider) continue;
+        const d = player.position.distanceTo(mob.position);
+        if (d < bestDist) {
+            bestDist = d;
+            best = mob;
+        }
+    }
+    return best;
+}
+
+function mountMinecart(cart) {
+    if (!cart || cart.rider) return false;
+    cart.rider = player;
+    player.ridingMinecart = cart;
+    sounds.playClickSound();
+    game.showNotification('Menaiki Minecart. Gunakan W/S untuk melaju, Spasi / Enter untuk turun.');
+    return true;
+}
+
+function tryActivateNetherPortalAround(cx, cy, cz) {
+    const probes = [{ x: cx, y: cy, z: cz }];
+    for (const d of Object.values(DIRECTION_VECTORS)) {
+        probes.push({ x: cx + d.x, y: cy + d.y, z: cz + d.z });
+    }
+    for (const p of probes) {
+        const frame = findNetherPortalFrame(world.boundGetBlockAt, p.x, p.y, p.z);
+        if (!frame) continue;
+        const portalType = `nether_portal_${frame.axis}`;
+        let litAny = false;
+        for (const cell of frame.interior) {
+            if (world.getBlockAt(cell.x, cell.y, cell.z) !== portalType) {
+                world.addBlock(cell.x, cell.y, cell.z, portalType, true, true);
+                litAny = true;
+            }
+        }
+        if (litAny) {
+            world.updateMesh();
+            sounds.playEnchantSound();
+            for (const cell of frame.interior) {
+                world.spawnCropParticles(cell.x, cell.y + 0.5, cell.z, 0xc084fc);
+            }
+            game.showNotification('Portal Nether menyala! Masuk ke portal untuk berpindah ke Nether.');
+            return true;
+        }
+    }
+    return false;
+}
+
+function cleanupBrokenNetherPortalsAround(cx, cy, cz) {
+    const queue = [];
+    const visited = new Set();
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+                const bx = cx + dx;
+                const by = cy + dy;
+                const bz = cz + dz;
+                if (normalizeBlockType(world.getBlockAt(bx, by, bz)) === 'nether_portal') {
+                    const key = `${bx},${by},${bz}`;
+                    if (!visited.has(key)) {
+                        visited.add(key);
+                        queue.push({ x: bx, y: by, z: bz });
+                    }
+                }
+            }
+        }
+    }
+    const toClear = [];
+    while (queue.length > 0) {
+        const cur = queue.shift();
+        if (!findNetherPortalFrame(world.boundGetBlockAt, cur.x, cur.y, cur.z)) {
+            toClear.push(cur);
+        }
+        for (const d of Object.values(DIRECTION_VECTORS)) {
+            const nx = cur.x + d.x;
+            const ny = cur.y + d.y;
+            const nz = cur.z + d.z;
+            const key = `${nx},${ny},${nz}`;
+            if (visited.has(key)) continue;
+            if (normalizeBlockType(world.getBlockAt(nx, ny, nz)) === 'nether_portal') {
+                visited.add(key);
+                queue.push({ x: nx, y: ny, z: nz });
+            }
+        }
+    }
+    if (toClear.length > 0) {
+        for (const pt of toClear) {
+            world.removeBlock(pt.x, pt.y, pt.z, true, true);
+        }
+        world.updateMesh();
+    }
+}
+
+function travelThroughNetherPortal() {
+    saveAllState(true);
+
+    game.mobs.forEach(mob => mob.cleanupMesh?.());
+    game.mobs = [];
+    game.tnts.forEach(tnt => tnt.cleanup?.());
+    game.tnts = [];
+    game.fallingBlocks.forEach(fb => fb.cleanup?.());
+    game.fallingBlocks = [];
+    game.arrows.forEach(arr => arr.destroy?.());
+    game.arrows = [];
+    player.ridingMinecart = null;
+
+    if (currentDimension === 'overworld') {
+        overworldReturnPos = { x: player.position.x, y: player.position.y, z: player.position.z };
+        currentDimension = 'nether';
+    } else {
+        currentDimension = 'overworld';
+    }
+
+    const keys = getModeStorageKeys(gameMode, currentDimension);
+    const loadedWorld = world.load(keys.world);
+    if (loadedWorld) {
+        try {
+            const savedChests = localStorage.getItem(keys.chests);
+            game.chests = savedChests ? JSON.parse(savedChests) : {};
+        } catch {
+            game.chests = {};
+        }
+    } else {
+        game.chests = {};
+        if (currentDimension === 'nether') {
+            world.generateNetherTerrain();
+        } else if (gameMode === GAME_MODES.SURVIVAL) {
+            world.generateOneBlockTerrain('grass');
+        } else if (gameMode === GAME_MODES.SKYBLOCK) {
+            world.generateSkyblockTerrain();
+        } else {
+            world.generateTerrain();
+        }
+        world.save(keys.world);
+    }
+
+    gameRenderer.setDimensionTheme(currentDimension);
+    updateDimensionBadgeUI();
+
+    if (currentDimension === 'nether') {
+        let landY = 7;
+        for (let y = world.height - 4; y >= 1; y--) {
+            if (isSolidBlock(world.getBlockAt(0, y, 0))) {
+                landY = y + 0.6;
+                break;
+            }
+        }
+        player.position.set(0, landY, 0.5);
+    } else if (overworldReturnPos) {
+        player.position.set(overworldReturnPos.x, overworldReturnPos.y, overworldReturnPos.z + 1.4);
+    } else {
+        player.respawn();
+    }
+    player.velocity.set(0, 0, 0);
+    player.camera.position.set(player.position.x, player.position.y + player.eyeHeight, player.position.z);
+
+    portalChargeTimer = 0;
+    portalCooldown = 3.2;
+    syncLaserBeams();
+    if (hasGameStarted) {
+        spawnInitialMobs();
+    }
+    sounds.playEnchantSound();
+    flashScreen(currentDimension === 'nether' ? 'rgba(168, 85, 247, 0.45)' : 'rgba(56, 189, 248, 0.35)', 120, 350);
+    game.showNotification(
+        currentDimension === 'nether'
+            ? 'Selamat datang di Dunia Nether! Masuki portal untuk kembali ke Overworld.'
+            : 'Kembali ke Dunia Overworld!'
+    );
+}
+
+function checkNetherPortalTeleport(dt) {
+    if (portalCooldown > 0) {
+        portalCooldown = Math.max(0, portalCooldown - dt);
+        portalChargeTimer = 0;
+        return;
+    }
+
+    const px = Math.round(player.position.x);
+    const pz = Math.round(player.position.z);
+    const feetY = Math.round(player.position.y + 0.2);
+    const headY = Math.round(player.position.y + 1.3);
+    const inPortal =
+        normalizeBlockType(world.getBlockAt(px, feetY, pz)) === 'nether_portal' ||
+        normalizeBlockType(world.getBlockAt(px, headY, pz)) === 'nether_portal';
+
+    if (inPortal) {
+        portalChargeTimer += dt;
+        if (portalChargeTimer >= 0.75) {
+            travelThroughNetherPortal();
+        }
+    } else {
+        portalChargeTimer = Math.max(0, portalChargeTimer - dt * 2.0);
+    }
+}
 
 function syncContextualHUD(target) {
     // 1. Primary Mobile Arc Button: Swords on attackable Mob, Pickaxe otherwise
@@ -1236,13 +1471,19 @@ function syncContextualHUD(target) {
     // 2. Secondary Mobile Arc Button & Crosshair Prompt
     let promptText = '';
     let isInteractive = false;
+    let isCartPrompt = false;
 
-    if (isFriend) {
+    if (player.ridingMinecart) {
+        promptText = '[Spasi / Enter] Turun Minecart';
+        isInteractive = true;
+        isCartPrompt = true;
+    } else if (isFriend) {
         const meta = CHARACTER_BY_TYPE.get(targetMobType);
         promptText = meta ? `${meta.name} (${meta.role})` : 'Teman';
     } else if (target?.type === 'mob' && targetMobType === 'minecart') {
-        promptText = '[Klik Kanan / .] Naiki Minecart';
+        promptText = '[Klik Kanan / Enter] Naiki Minecart';
         isInteractive = true;
+        isCartPrompt = true;
     } else if (target?.type === 'block') {
         const base = normalizeBlockType(target.blockType);
         if (INTERACTIVE_PROMPT_LABELS[base]) {
@@ -1253,7 +1494,13 @@ function syncContextualHUD(target) {
         }
     }
 
-    const nextSecondaryIcon = isInteractive ? 'hand' : 'box';
+    if (!promptText && findNearestBoardableMinecart(3.2)) {
+        promptText = '[Klik Kanan / Enter] Naiki Minecart';
+        isInteractive = true;
+        isCartPrompt = true;
+    }
+
+    const nextSecondaryIcon = isCartPrompt ? 'cart' : (isInteractive ? 'hand' : 'box');
     if (nextSecondaryIcon !== lastSecondaryIconName && mobileSecondaryIcon) {
         mobileSecondaryIcon.innerHTML = svgIcon(nextSecondaryIcon, 20);
         lastSecondaryIconName = nextSecondaryIcon;
@@ -1304,7 +1551,7 @@ function updateTargeting() {
     camera.getWorldDirection(lookDirVec);
     const blockHit = world.raycastBlock(camera.position, lookDirVec, 6.0);
 
-    if (closestMob && closestMob.distance < 5.0 && (!blockHit || closestMob.distance < blockHit.distance)) {
+    if (closestMob && closestMob.distance < 6.0) {
         let targetedMob = null;
         for (const mob of game.mobs) {
             let obj = closestMob.object;
@@ -1317,7 +1564,8 @@ function updateTargeting() {
             }
             if (targetedMob) break;
         }
-        if (targetedMob) {
+        const maxMobRange = targetedMob?.type === 'minecart' ? 6.0 : 5.0;
+        if (targetedMob && closestMob.distance < maxMobRange && (!blockHit || closestMob.distance <= blockHit.distance + (targetedMob.type === 'minecart' ? 0.65 : 0))) {
             world.setHighlightPosition(null);
             activePlantTarget = null;
             const res = { type: 'mob', mob: targetedMob };
@@ -1328,6 +1576,18 @@ function updateTargeting() {
 
     if (blockHit) {
         const targetPos = blockHit.position;
+        for (const mob of game.mobs) {
+            if (!mob || mob.type !== 'minecart' || mob.rider) continue;
+            const horiz = Math.hypot(mob.position.x - targetPos.x, mob.position.z - targetPos.z);
+            const vert = Math.abs(mob.position.y - targetPos.y);
+            if (horiz <= 1.25 && vert <= 1.35) {
+                world.setHighlightPosition(null);
+                activePlantTarget = null;
+                const res = { type: 'mob', mob };
+                syncContextualHUD(res);
+                return res;
+            }
+        }
         world.setHighlightPosition(targetPos);
 
         if (blockHit.blockType === 'farmland' && !world.getBlockAt(targetPos.x, targetPos.y + 1, targetPos.z)) {
@@ -1644,6 +1904,10 @@ function handleBlockDig(targetPos) {
         addItemToInventory(itemToGive, dropCount);
     }
 
+    if (baseType === 'obsidian' || baseType === 'nether_portal') {
+        cleanupBrokenNetherPortalsAround(tx, ty, tz);
+    }
+
     onWorldTopologyChanged(tx, ty, tz);
 
     if (
@@ -1694,6 +1958,9 @@ const SPAWN_EGG_DEFS = {
     spawn_optimus: { mobType: 'optimus', cls: Optimus, yOffset: 0.5, roar: null, color: 0xdc2626, message: 'Optimus (Penjaga) dipanggil!' },
     spawn_bloop: { mobType: 'bloop', cls: Bloop, yOffset: 0.5, roar: 'sea', color: 0x47687c, message: 'Bloop raksasa muncul di lautan!' },
     spawn_whaleeater: { mobType: 'whaleeater', cls: WhaleEater, yOffset: 0.5, roar: 'sea', color: 0xdc2626, message: 'Whale Eater raksasa muncul!' },
+    spawn_enderman: { mobType: 'enderman', cls: Enderman, yOffset: 0.5, roar: null, color: 0xa855f7, message: 'Enderman muncul!' },
+    spawn_blaze: { mobType: 'blaze', cls: Blaze, yOffset: 1.5, roar: 'sky', color: 0xf59e0b, message: 'Blaze menyala muncul!' },
+    spawn_enderdragon: { mobType: 'enderdragon', cls: EnderDragon, skyMinY: 13.0, roar: 'sky', color: 0xc026d3, message: 'Ender Dragon muncul di langit!' },
     spawn_redsun: { mobType: 'redsun', cls: RedSun, skyMinY: 12.0, roar: 'celestial', color: 0xff2a6d, message: 'Red Sun muncul di langit!' },
     spawn_lunarmoon: { mobType: 'lunarmoon', cls: LunarMoon, skyMinY: 12.0, roar: 'celestial', color: 0xef4444, message: 'Lunar Moon muncul di langit!' },
     spawn_cursedthomas: { mobType: 'cursedthomas', cls: CursedThomas, yOffset: 0.5, roar: 'train', color: 0x0ea5e9, message: 'Cursed Thomas dipanggil!' }
@@ -1735,10 +2002,21 @@ function handlePrimaryAction() {
 
 function handleSecondaryAction() {
     player.swing();
+    if (player.ridingMinecart) {
+        player.ridingMinecart.dismountRider();
+        return;
+    }
+
     const held = getActiveHeldItem();
     const heldSlotIdx = equippedBagSlot !== null
         ? equippedBagSlot
         : (isSurvivalRulesMode() ? activeHotbarIndex : null);
+
+    const target = updateTargeting();
+    if (target && target.type === 'mob' && target.mob.type === 'minecart') {
+        mountMinecart(target.mob);
+        return;
+    }
 
     if (held && held.type === 'golden_apple' && heldSlotIdx !== null) {
         eatGoldenApple(heldSlotIdx);
@@ -1749,16 +2027,11 @@ function handleSecondaryAction() {
         return;
     }
 
-    const target = updateTargeting();
-    if (target && target.type === 'mob' && target.mob.type === 'minecart') {
-        target.mob.rider = player;
-        player.ridingMinecart = target.mob;
-        sounds.playClickSound();
-        game.showNotification('Menaiki Minecart. Gunakan W/S untuk melaju, Spasi untuk turun.');
-        return;
-    }
-
     if (!target || target.type !== 'block') {
+        const nearbyCart = findNearestBoardableMinecart(2.8);
+        if (nearbyCart && mountMinecart(nearbyCart)) {
+            return;
+        }
         if (held && held.type === 'enchanted_book' && heldSlotIdx !== null) {
             anvilSacrificeRef = { source: 'bag', key: heldSlotIdx };
             openEnchantMenu();
@@ -1800,6 +2073,41 @@ function handleSecondaryAction() {
         world.removeBlock(targetPos.x, targetPos.y, targetPos.z, true);
         game.tnts.push(new PrimedTNT(targetPos.x, targetPos.y, targetPos.z, scene, world, game));
         onWorldTopologyChanged(targetPos.x, targetPos.y, targetPos.z);
+        return;
+    }
+    if (targetedBase === 'end_portal_frame') {
+        const parsedFrame = parseBlockState(targetedBlockType);
+        const nextActive = !parsedFrame.active;
+        const nextState = nextActive ? 'end_portal_frame_on' : 'end_portal_frame';
+        world.addBlock(targetPos.x, targetPos.y, targetPos.z, nextState, true);
+        sounds.playEnchantSound();
+        world.spawnCropParticles(targetPos.x, targetPos.y + 0.65, targetPos.z, 0x10b981);
+        if (nextActive) {
+            const ring = findCompletedEndPortalRing(world.boundGetBlockAt, targetPos.x, targetPos.y, targetPos.z);
+            if (ring) {
+                for (const cell of ring.interior) {
+                    world.spawnCropParticles(cell.x, cell.y + 0.6, cell.z, 0xc084fc);
+                }
+                const hasDragon = game.mobs.some(m => m.type === 'enderdragon');
+                if (!hasDragon) {
+                    if (!isCharacterEnabled('enderdragon')) {
+                        characterSettings.enderdragon = true;
+                        saveCharacterSettings();
+                        renderCharacterToggleUI();
+                    }
+                    game.mobs.push(new EnderDragon(ring.centerX, Math.max(14.0, ring.centerY + 8.0), ring.centerZ, scene, world, game));
+                    sounds.playMonsterRoarSound('sky');
+                }
+                game.showNotification('End Portal Ring 5x5 lengkap! Ender Dragon terpanggil!');
+            } else {
+                game.showNotification('Eye of Ender dipasang pada End Portal Frame.');
+            }
+        } else {
+            game.showNotification('Eye of Ender dilepas dari End Portal Frame.');
+        }
+        return;
+    }
+    if (targetedBase === 'obsidian' && tryActivateNetherPortalAround(targetPos.x, targetPos.y, targetPos.z)) {
         return;
     }
 
@@ -1970,6 +2278,9 @@ function handleSecondaryAction() {
     }
 
     world.addBlock(buildX, buildY, buildZ, finalBlockState);
+    if (normalizeBlockType(finalBlockState) === 'obsidian') {
+        tryActivateNetherPortalAround(buildX, buildY, buildZ);
+    }
     if (isSurvivalRulesMode() && heldSlotIdx !== null) {
         const slotItem = player.inventory[heldSlotIdx];
         if (slotItem && slotItem.type === blockToPlace) {
@@ -2080,6 +2391,20 @@ window.addEventListener('keydown', (e) => {
         handleSecondaryAction();
         return;
     }
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (player.ridingMinecart) {
+            player.ridingMinecart.dismountRider();
+        } else {
+            const nearCart = findNearestBoardableMinecart(4.0);
+            if (nearCart) {
+                mountMinecart(nearCart);
+            } else {
+                game.showNotification('Tidak ada Minecart di dekatmu.');
+            }
+        }
+        return;
+    }
 
     if ((e.key === 'p' || e.key === 'P') && activePlantTarget) {
         e.preventDefault();
@@ -2158,6 +2483,8 @@ const LAND_MOB_CLASSES = {
     bloodgolem: BloodGolem,
     giantirongolem: GiantIronGolem,
     witherskeleton: WitherSkeleton,
+    enderman: Enderman,
+    blaze: Blaze,
     traineater: TrainEater,
     charles: Charles,
     cursedthomas: CursedThomas,
@@ -2221,7 +2548,7 @@ function spawnMob(type) {
         return;
     }
 
-    if (type === 'infectedsky' || type === 'redsun' || type === 'lunarmoon') {
+    if (type === 'infectedsky' || type === 'redsun' || type === 'lunarmoon' || type === 'enderdragon') {
         let x = Math.floor((Math.random() - 0.5) * (world.width - 16));
         let z = Math.floor((Math.random() - 0.5) * (world.depth - 16));
         for (let attempt = 0; attempt < 12 && Math.hypot(x, z) < 24; attempt++) {
@@ -2229,12 +2556,14 @@ function spawnMob(type) {
             z = Math.floor((Math.random() - 0.5) * (world.depth - 16));
         }
         const skyY = type === 'infectedsky' ? 14.0 : 15.0;
-        const SkyCls = type === 'infectedsky' ? InfectedSky : (type === 'redsun' ? RedSun : LunarMoon);
+        const SkyCls = type === 'infectedsky'
+            ? InfectedSky
+            : (type === 'redsun' ? RedSun : (type === 'enderdragon' ? EnderDragon : LunarMoon));
         game.mobs.push(new SkyCls(x, skyY, z, scene, world, game));
         return;
     }
 
-    if (isSurvivalRulesMode()) {
+    if (isSurvivalRulesMode() || currentDimension === 'nether') {
         const spot = findSurvivalIslandSpawnSpot();
         const MobCls = LAND_MOB_CLASSES[type];
         if (MobCls) {
@@ -3628,8 +3957,8 @@ function syncLaserBeams() {
 
 function triggerGravityBlocksAround(cx, cy, cz, radius = 1) {
     let unsupported = collectUnsupportedGravityBlocks(world.boundGetBlockAt, cx, cy, cz, radius, world.height - 1);
-    if (isSurvivalRulesMode()) {
-        // In One Block Survival & SkyBlock, sky-island bridges stay floating; only sand falls (except at One Block core)
+    if (isSurvivalRulesMode() || currentDimension === 'nether') {
+        // In One Block Survival, SkyBlock, & Nether, floating structures stay suspended; only sand falls
         unsupported = unsupported.filter(
             b => normalizeBlockType(b.type) === 'sand' &&
                 !(isOneBlockMode() && b.x === ONE_BLOCK_POS.x && b.y === ONE_BLOCK_POS.y && b.z === ONE_BLOCK_POS.z)
@@ -4198,6 +4527,7 @@ function animate() {
     }
 
     checkHazardDamage(dt);
+    checkNetherPortalTeleport(dt);
     updateHealthUI();
     updateTargeting();
 

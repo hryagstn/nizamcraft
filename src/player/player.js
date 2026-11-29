@@ -903,7 +903,10 @@ export class Player {
                 spawn_sandworm: { shell: 0x6b4c35, spot: 0xdc2626 },
                 spawn_optimus: { shell: 0xdc2626, spot: 0x1d4ed8 },
                 spawn_bloop: { shell: 0x5a7384, spot: 0xf8fafc },
-                spawn_whaleeater: { shell: 0xb91c1c, spot: 0xfacc15 }
+                spawn_whaleeater: { shell: 0xb91c1c, spot: 0xfacc15 },
+                spawn_enderman: { shell: 0x111116, spot: 0xd946ef },
+                spawn_blaze: { shell: 0xf59e0b, spot: 0xfef08a },
+                spawn_enderdragon: { shell: 0x18181b, spot: 0xc026d3 }
             };
             const eggColors = SPAWN_EGG_COLORS[type] || { shell: 0xdcdcdc, spot: 0x990000 };
             const eggGroup = new THREE.Group();

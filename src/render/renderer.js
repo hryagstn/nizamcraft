@@ -84,6 +84,22 @@ export class GameRenderer {
         this.renderer.setSize(window.innerWidth, window.innerHeight);
     }
 
+    setDimensionTheme(dimension = 'overworld') {
+        const isNether = dimension === 'nether';
+        if (this.scene) {
+            this.scene.background = new THREE.Color(isNether ? 0x3b0b0c : 0x87CEEB);
+            this.scene.fog = new THREE.FogExp2(isNether ? 0x4a0e10 : 0x87CEEB, isNether ? 0.022 : 0.013);
+        }
+        if (this.lights.ambient) {
+            this.lights.ambient.color.setHex(isNether ? 0xff9b71 : 0xffffff);
+            this.lights.ambient.intensity = isNether ? 0.58 : 0.4;
+        }
+        if (this.lights.directional) {
+            this.lights.directional.color.setHex(isNether ? 0xffb480 : 0xffffff);
+            this.lights.directional.intensity = isNether ? 0.78 : 0.8;
+        }
+    }
+
     render() {
         this.renderer.render(this.scene, this.camera);
     }

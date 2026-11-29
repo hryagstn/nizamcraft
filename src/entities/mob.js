@@ -917,11 +917,13 @@ export class Arrow {
         this.game = game;
         this.firedBy = firedBy;
         this.isNuclear = !!options.isNuclear;
-        this.blastRadius = options.blastRadius || 5.5;
+        this.isFireball = !!options.isFireball;
+        this.isDragonFireball = !!options.isDragonFireball;
+        this.blastRadius = options.blastRadius || (this.isDragonFireball ? 3.8 : 5.5);
         this.damage = options.damage || (firedBy === 'player' ? (this.isNuclear ? 140 : 25) : 15);
         this.knockback = options.knockback || (this.isNuclear ? 12.0 : 6.0);
         this.lifeSteal = options.lifeSteal || 0;
-        this.isFire = !!options.isFire;
+        this.isFire = !!options.isFire || this.isFireball;
 
         this.position = startPos.clone();
 
@@ -945,6 +947,22 @@ export class Arrow {
             fins.position.set(0, 0, -0.18);
             warhead.add(body, tip, fins);
             this.mesh = warhead;
+        } else if (this.isDragonFireball) {
+            const orb = new THREE.Group();
+            const outerMat = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xf0abfc });
+            const outer = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), outerMat);
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.44), coreMat);
+            orb.add(outer, core);
+            this.mesh = orb;
+        } else if (this.isFireball) {
+            const orb = new THREE.Group();
+            const outerMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const outer = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), outerMat);
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.3), coreMat);
+            orb.add(outer, core);
+            this.mesh = orb;
         } else {
             const geo = new THREE.BoxGeometry(0.08, 0.08, 0.35);
             const mat = new THREE.MeshBasicMaterial({ color: this.isFire ? 0xf97316 : 0xeeeeee });
@@ -1024,6 +1042,50 @@ export class Arrow {
         }
     }
 
+    detonateDragonFireball(impactPos, alreadyHitPlayer = false) {
+        sounds.playExplosionSound();
+        const breathColors = [0xd946ef, 0xa855f7, 0xf0abfc, 0x581c87];
+        if (this.game) {
+            if (!this.game.particles) this.game.particles = [];
+            for (let i = 0; i < 18; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: breathColors[i % breathColors.length] });
+                const mesh = new THREE.Mesh(SHARED_MOB_PARTICLE_GEO, mat);
+                mesh.position.copy(impactPos);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 2,
+                    Math.random() * 1.1,
+                    (Math.random() - 0.5) * 2
+                ).normalize().multiplyScalar(2.0 + Math.random() * 4.0);
+                this.scene.add(mesh);
+                this.game.particles.push({
+                    mesh,
+                    velocity: vel,
+                    life: 0.55 + Math.random() * 0.35,
+                    elapsed: 0,
+                    material: mat,
+                    sharedGeo: true
+                });
+            }
+
+            if (!alreadyHitPlayer && this.game.player) {
+                const pDist = impactPos.distanceTo(this.game.player.position);
+                if (pDist <= this.blastRadius) {
+                    const splashDmg = Math.max(10, Math.round(this.damage * (1 - pDist / Math.max(1, this.blastRadius))));
+                    this.game.player.takeDamage(splashDmg, 'fire');
+                }
+            }
+            if (Array.isArray(this.game.mobs)) {
+                const splashMobs = this.game.mobs.filter(m =>
+                    m && m.type !== 'enderdragon' && m.type !== 'minecart' &&
+                    impactPos.distanceTo(m.position) <= this.blastRadius
+                );
+                for (const m of splashMobs) {
+                    m.takeDamage(Math.round(this.damage * 0.75));
+                }
+            }
+        }
+    }
+
     update(dt) {
         this.life -= dt;
         if (this.life <= 0) {
@@ -1035,19 +1097,25 @@ export class Arrow {
             return true;
         }
 
-        this.velocity.y -= (this.isNuclear ? 0.6 : 2.0) * dt;
+        const gravityDrop = (this.isNuclear || this.isDragonFireball || this.isFireball) ? 0.5 : 2.0;
+        this.velocity.y -= gravityDrop * dt;
         const nextPos = this.position.clone().addScaledVector(this.velocity, dt);
 
-        if (this.isNuclear && this.game && Math.random() < 0.65) {
+        if ((this.isNuclear || this.isDragonFireball || this.isFireball) && this.game && Math.random() < 0.6) {
             if (!this.game.particles) this.game.particles = [];
-            const mat = new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xa3e635 : 0xfacc15 });
+            const pColor = this.isDragonFireball
+                ? (Math.random() < 0.5 ? 0xd946ef : 0xa855f7)
+                : this.isFireball
+                    ? (Math.random() < 0.5 ? 0xf97316 : 0xfde047)
+                    : (Math.random() < 0.5 ? 0xa3e635 : 0xfacc15);
+            const mat = new THREE.MeshBasicMaterial({ color: pColor });
             const p = new THREE.Mesh(SHARED_MOB_PARTICLE_GEO, mat);
             p.position.copy(this.position);
             this.scene.add(p);
             this.game.particles.push({
                 mesh: p,
                 velocity: new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.5 + Math.random(), (Math.random() - 0.5) * 1.2),
-                life: 0.25,
+                life: 0.28,
                 elapsed: 0,
                 material: mat,
                 sharedGeo: true
@@ -1062,6 +1130,16 @@ export class Arrow {
         if (isSolidBlock(block)) {
             if (this.isNuclear) {
                 this.detonateNuclear(nextPos, null);
+                this.destroy();
+                return false;
+            }
+            if (this.isDragonFireball) {
+                this.detonateDragonFireball(nextPos, false);
+                this.destroy();
+                return false;
+            }
+            if (this.isFireball) {
+                this.world.spawnBlockBreakParticles?.(gridX, gridY, gridZ, 'lava', 0xf97316);
                 this.destroy();
                 return false;
             }
@@ -1080,9 +1158,14 @@ export class Arrow {
                 const hitY = nextPos.y >= playerPos.y && nextPos.y <= playerPos.y + this.game.player.height;
 
                 if (hitX && hitY && hitZ) {
-                    this.game.player.takeDamage(this.damage);
+                    this.game.player.takeDamage(this.damage, this.isFire ? 'fire' : 'normal');
                     const pushVec = this.velocity.clone().setY(2.0).normalize();
                     this.game.player.velocity.addScaledVector(pushVec, 4.0);
+                    if (this.isDragonFireball) {
+                        this.detonateDragonFireball(nextPos, true);
+                    } else if (this.isFireball && this.world) {
+                        this.world.spawnBlockBreakParticles?.(playerPos.x, playerPos.y + 1.0, playerPos.z, 'lava', 0xf97316);
+                    }
                     this.destroy();
                     return false;
                 }
@@ -2305,6 +2388,19 @@ export class Minecart extends Mob {
                 this.wheels.push(wheel);
             }
         }
+
+        // Generous invisible raycast hitbox so pointing near/inside the Minecart mounts easily
+        const pickMat = new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0,
+            depthWrite: false
+        });
+        this.materialsToDispose.push(pickMat);
+        this.pickHitbox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.2), pickMat);
+        this.pickHitbox.position.set(0, 0.45, 0);
+        this.pickHitbox.castShadow = false;
+        this.pickHitbox.receiveShadow = false;
+        bodyGroup.add(this.pickHitbox);
     }
 
     pushImpulse(vx, vz) {
@@ -5630,6 +5726,567 @@ export class WhaleEater extends Mob {
         }
     }
 }
+
+// 29. ENDERMAN (Tall Slender Teleporting Void Mob with Glowing Magenta Eyes)
+export class Enderman extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('enderman', x, y, z, scene, world, game);
+        this.hp = 120;
+        this.maxHp = 120;
+        this.width = 0.7;
+        this.height = 2.9;
+        this.speed = 3.5;
+        this.teleportCooldown = 0;
+        this.attackCooldown = 0;
+    }
+
+    initMesh() {
+        const skinMat = createTrackedTexMat(this, textures.endermanSkin);
+        const faceMat = createTrackedTexMat(this, textures.endermanFace);
+        const eyeGlowMat = createTrackedColorMat(this, 0xd946ef, true);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.54), [
+            skinMat, skinMat, skinMat, skinMat, faceMat, skinMat
+        ]);
+        head.position.set(0, 2.55, 0);
+        head.castShadow = true;
+        const eyeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.04), eyeGlowMat);
+        eyeStrip.position.set(0, -0.02, 0.27);
+        head.add(eyeStrip);
+        this.head = head;
+        this.mesh.add(head);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.28), skinMat);
+        torso.position.set(0, 1.85, 0);
+        torso.castShadow = true;
+        this.mesh.add(torso);
+
+        const armGeo = new THREE.BoxGeometry(0.15, 1.55, 0.15);
+        this.lArm = new THREE.Mesh(armGeo, skinMat);
+        this.lArm.position.set(-0.34, 1.5, 0);
+        this.lArm.castShadow = true;
+        this.rArm = new THREE.Mesh(armGeo, skinMat);
+        this.rArm.position.set(0.34, 1.5, 0);
+        this.rArm.castShadow = true;
+        this.mesh.add(this.lArm, this.rArm);
+
+        const legGeo = new THREE.BoxGeometry(0.16, 1.45, 0.16);
+        this.lLeg = new THREE.Mesh(legGeo, skinMat);
+        this.lLeg.position.set(-0.14, 0.72, 0);
+        this.lLeg.castShadow = true;
+        this.rLeg = new THREE.Mesh(legGeo, skinMat);
+        this.rLeg.position.set(0.14, 0.72, 0);
+        this.rLeg.castShadow = true;
+        this.mesh.add(this.lLeg, this.rLeg);
+    }
+
+    teleportNear(cx, cz, minR = 3.0, maxR = 9.0) {
+        const halfW = Math.floor((this.world.width || 96) / 2) - 2;
+        const halfD = Math.floor((this.world.depth || 96) / 2) - 2;
+
+        for (let attempt = 0; attempt < 28; attempt++) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = minR + Math.random() * Math.max(0.5, maxR - minR);
+            const tx = Math.max(-halfW, Math.min(halfW, Math.round(cx + Math.cos(ang) * r)));
+            const tz = Math.max(-halfD, Math.min(halfD, Math.round(cz + Math.sin(ang) * r)));
+
+            for (let y = (this.world.height || 24) - 4; y >= 1; y--) {
+                const floor = this.world.getBlockAt(tx, y, tz);
+                if (!floor || floor.startsWith('water') || floor.startsWith('lava')) continue;
+                if (!isSolidBlock(floor)) continue;
+                const b1 = this.world.getBlockAt(tx, y + 1, tz);
+                const b2 = this.world.getBlockAt(tx, y + 2, tz);
+                const b3 = this.world.getBlockAt(tx, y + 3, tz);
+                const isHazardous = (b) => b && (b.startsWith('water') || b.startsWith('lava'));
+                if (isHazardous(b1) || isHazardous(b2) || isHazardous(b3)) break;
+                const clear = !isSolidBlock(b1) && !isSolidBlock(b2) && !isSolidBlock(b3);
+                if (!clear) break;
+
+                for (let k = 0; k < 6; k++) {
+                    spawnMobBurstParticle(
+                        this,
+                        0xa855f7,
+                        this.position.x + (Math.random() - 0.5) * 0.7,
+                        this.position.y + 0.6 + Math.random() * 1.8,
+                        this.position.z + (Math.random() - 0.5) * 0.7,
+                        (Math.random() - 0.5) * 2.0,
+                        1.0 + Math.random(),
+                        (Math.random() - 0.5) * 2.0,
+                        0.4
+                    );
+                }
+
+                this.position.set(tx, y + 0.55, tz);
+                this.velocity.set(0, 0, 0);
+                this.mesh.position.copy(this.position);
+                this.teleportCooldown = 2.8;
+                sounds.playEnchantSound?.();
+
+                for (let k = 0; k < 6; k++) {
+                    spawnMobBurstParticle(
+                        this,
+                        0xd946ef,
+                        this.position.x + (Math.random() - 0.5) * 0.7,
+                        this.position.y + 0.6 + Math.random() * 1.8,
+                        this.position.z + (Math.random() - 0.5) * 0.7,
+                        (Math.random() - 0.5) * 2.0,
+                        1.2 + Math.random(),
+                        (Math.random() - 0.5) * 2.0,
+                        0.45
+                    );
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    takeDamage(amount) {
+        super.takeDamage(amount);
+        if (this.hp > 0 && this.teleportCooldown <= 0 && Math.random() < 0.6) {
+            this.teleportNear(this.position.x, this.position.z, 3.5, 8.5);
+        }
+    }
+
+    updateAI(dt, isLiquid) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.teleportCooldown > 0) this.teleportCooldown -= dt;
+
+        const checkWaterAt = (py) => {
+            const blk = this.world.getBlockAt(this.position.x, py, this.position.z);
+            return Boolean(blk && blk.startsWith('water'));
+        };
+        if (checkWaterAt(this.position.y - 0.15) || checkWaterAt(this.position.y + 0.35)) {
+            if (this.attackCooldown <= 0) {
+                this.takeDamage(4);
+                this.attackCooldown = 0.5;
+            }
+            this.teleportNear(this.position.x, this.position.z, 4.0, 16.0);
+            return;
+        }
+
+        if (Math.random() < 0.14) {
+            spawnMobBurstParticle(
+                this,
+                0xa855f7,
+                this.position.x + (Math.random() - 0.5) * 0.8,
+                this.position.y + 0.4 + Math.random() * 2.2,
+                this.position.z + (Math.random() - 0.5) * 0.8,
+                (Math.random() - 0.5) * 0.8,
+                0.7,
+                (Math.random() - 0.5) * 0.8,
+                0.35
+            );
+        }
+
+        const { target } = findNearestBossTarget(this, 24.0, { landOnly: false, includeMinecarts: false });
+        if (target) {
+            const tPos = target.position;
+            const dist = this.position.distanceTo(tPos);
+            const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+            this.mesh.rotation.y = angle;
+
+            if (dist >= 6.0 && dist <= 22.0 && this.teleportCooldown <= 0) {
+                this.teleportNear(tPos.x, tPos.z, 2.2, 4.2);
+            }
+
+            const speedScale = isLiquid ? 0.55 : 1.0;
+            this.velocity.x = Math.sin(angle) * this.speed * speedScale;
+            this.velocity.z = Math.cos(angle) * this.speed * speedScale;
+
+            const tPhase = performance.now() * 0.01;
+            if (this.lLeg && this.rLeg) {
+                this.lLeg.rotation.x = Math.sin(tPhase) * 0.55;
+                this.rLeg.rotation.x = -Math.sin(tPhase) * 0.55;
+            }
+            if (this.lArm && this.rArm) {
+                this.lArm.rotation.x = -Math.sin(tPhase) * 0.45 - 0.35;
+                this.rArm.rotation.x = Math.sin(tPhase) * 0.45 - 0.35;
+            }
+
+            if (dist < 2.2 && this.attackCooldown <= 0) {
+                this.attackCooldown = 1.05;
+                applyBossMeleeHit(this, target, 14, 18, 4.5, 4.0);
+            }
+        } else {
+            this.wanderTimer -= dt;
+            if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.0 + Math.random() * 2.5;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.4);
+            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.4);
+            this.mesh.rotation.y = this.wanderAngle;
+        }
+    }
+}
+
+// 30. BLAZE (Hovering Fiery Nether Mob with 12 Rotating Blaze Rods & 3-Shot Fireball Volley)
+export class Blaze extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('blaze', x, y, z, scene, world, game);
+        this.hp = 110;
+        this.maxHp = 110;
+        this.width = 0.85;
+        this.height = 1.9;
+        this.speed = 2.6;
+        this.gravity = 0;
+        this.shootCooldown = 1.4;
+        this.burstRemaining = 0;
+        this.burstTimer = 0;
+        this.rodPhase = Math.random() * Math.PI * 2;
+    }
+
+    initMesh() {
+        const headMat = createTrackedTexMat(this, textures.blazeHead, true);
+        const rodMat = createTrackedTexMat(this, textures.blazeRod, true);
+        const smokeCoreMat = createTrackedColorMat(this, 0x3f2314);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.66, 0.66), [
+            rodMat, rodMat, rodMat, rodMat, headMat, rodMat
+        ]);
+        head.position.set(0, 1.45, 0);
+        head.castShadow = true;
+        this.head = head;
+        this.mesh.add(head);
+
+        const smokeCore = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 0.32), smokeCoreMat);
+        smokeCore.position.set(0, 0.82, 0);
+        this.mesh.add(smokeCore);
+
+        // 12 rotating Blaze Rods in 3 tiered rings (4 upper, 4 mid, 4 lower)
+        this.blazeRods = [];
+        const rodGeo = new THREE.BoxGeometry(0.13, 0.56, 0.13);
+        const rings = [
+            { radius: 0.62, y: 1.38, speed: 1.8, offset: 0 },
+            { radius: 0.5, y: 0.92, speed: -2.4, offset: Math.PI / 4 },
+            { radius: 0.36, y: 0.44, speed: 3.1, offset: Math.PI / 8 }
+        ];
+        for (const ring of rings) {
+            for (let i = 0; i < 4; i++) {
+                const ang = ring.offset + (i * Math.PI) / 2;
+                const rod = new THREE.Mesh(rodGeo, rodMat);
+                rod.position.set(Math.cos(ang) * ring.radius, ring.y, Math.sin(ang) * ring.radius);
+                rod.castShadow = true;
+                rod.userData = {
+                    radius: ring.radius,
+                    baseY: ring.y,
+                    speed: ring.speed,
+                    baseAng: ang,
+                    bobOffset: i * 1.1
+                };
+                this.mesh.add(rod);
+                this.blazeRods.push(rod);
+            }
+        }
+    }
+
+    updateAI(dt) {
+        this.rodPhase += dt * (this.burstRemaining > 0 ? 3.2 : 1.5);
+        if (this.shootCooldown > 0) this.shootCooldown -= dt;
+        if (this.burstTimer > 0) this.burstTimer -= dt;
+
+        if (this.blazeRods) {
+            for (const rod of this.blazeRods) {
+                const d = rod.userData;
+                const a = d.baseAng + this.rodPhase * d.speed;
+                rod.position.x = Math.cos(a) * d.radius;
+                rod.position.z = Math.sin(a) * d.radius;
+                rod.position.y = d.baseY + Math.sin(this.rodPhase * 2.0 + d.bobOffset) * 0.08;
+            }
+        }
+
+        const feetBlk = this.world.getBlockAt(this.position.x, this.position.y, this.position.z);
+        if (feetBlk && feetBlk.startsWith('water')) {
+            if (Math.random() < 0.15) this.takeDamage(3);
+        }
+
+        if (Math.random() < 0.2) {
+            spawnMobBurstParticle(
+                this,
+                Math.random() < 0.5 ? 0xf97316 : 0xfde047,
+                this.position.x + (Math.random() - 0.5) * 0.9,
+                this.position.y + 0.5 + Math.random() * 1.1,
+                this.position.z + (Math.random() - 0.5) * 0.9,
+                (Math.random() - 0.5) * 0.9,
+                0.8 + Math.random() * 0.7,
+                (Math.random() - 0.5) * 0.9,
+                0.4
+            );
+        }
+
+        // Smooth hover ~2.2 blocks above ground
+        let groundY = 4.0;
+        for (let y = Math.min(this.world.height - 1, Math.round(this.position.y)); y >= 0; y--) {
+            if (isSolidBlock(this.world.getBlockAt(this.position.x, y, this.position.z))) {
+                groundY = y + 0.5;
+                break;
+            }
+        }
+
+        const { target } = findNearestBossTarget(this, 24.0, { landOnly: false, includeMinecarts: false });
+        if (target) {
+            const tPos = target.position;
+            const dx = tPos.x - this.position.x;
+            const dz = tPos.z - this.position.z;
+            const horizDist = Math.hypot(dx, dz);
+            const angle = Math.atan2(dx, dz);
+            this.mesh.rotation.y = angle;
+
+            const desiredY = Math.min(18.0, Math.max(groundY + 2.1, tPos.y + 1.4));
+            this.velocity.y = THREE.MathUtils.clamp((desiredY - this.position.y) * 2.5, -3.5, 3.5);
+
+            if (horizDist > 7.0) {
+                this.velocity.x = Math.sin(angle) * this.speed;
+                this.velocity.z = Math.cos(angle) * this.speed;
+            } else {
+                this.velocity.x = Math.cos(angle) * (this.speed * 0.55);
+                this.velocity.z = -Math.sin(angle) * (this.speed * 0.55);
+            }
+
+            // 3-shot Fireball Volley ability
+            if (this.burstRemaining <= 0 && this.shootCooldown <= 0 && horizDist < 22.0) {
+                this.burstRemaining = 3;
+                this.burstTimer = 0;
+                this.shootCooldown = 3.4;
+            }
+            if (this.burstRemaining > 0 && this.burstTimer <= 0 && this.game?.arrows) {
+                this.burstRemaining -= 1;
+                this.burstTimer = 0.28;
+                const muzzle = this.position.clone().add(new THREE.Vector3(Math.sin(angle) * 0.5, 1.35, Math.cos(angle) * 0.5));
+                const aim = tPos.clone().add(new THREE.Vector3(0, 1.0, 0));
+                this.game.arrows.push(new Arrow(muzzle, aim, this.scene, this.world, this.game, 'mob', {
+                    damage: 16,
+                    speed: 18.0,
+                    isFire: true,
+                    isFireball: true
+                }));
+                sounds.playFuseSound?.();
+            }
+        } else {
+            this.wanderTimer -= dt;
+            if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.0 + Math.random() * 2.0;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.5);
+            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.5);
+            const hoverY = Math.min(18.0, groundY + 2.2 + Math.sin(this.rodPhase * 0.5) * 0.3);
+            this.velocity.y = THREE.MathUtils.clamp((hoverY - this.position.y) * 2.0, -2.5, 2.5);
+            this.mesh.rotation.y = this.wanderAngle;
+        }
+    }
+}
+
+// 31. ENDER DRAGON (Colossal Articulated Aerial Boss with Flapping Wings, 6-Segment Tail & Dragon Fireball Breath)
+export class EnderDragon extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('enderdragon', x, Math.max(12.0, y), z, scene, world, game);
+        this.hp = 950;
+        this.maxHp = 950;
+        this.width = 4.6;
+        this.height = 4.2;
+        this.speed = 5.4;
+        this.gravity = 0;
+        this.hoverPhase = Math.random() * Math.PI * 2;
+        this.diveCycle = 0;
+        this.attackCooldown = 0;
+        this.shootCooldown = 1.6;
+        this.attackAnimTimer = 0;
+    }
+
+    initMesh() {
+        const skinMat = createTrackedTexMat(this, textures.enderDragonSkin);
+        const wingMat = createTrackedTexMat(this, textures.enderDragonWing);
+        const boneMat = createTrackedColorMat(this, 0x9ca3af);
+        const eyeMat = createTrackedColorMat(this, 0xe879f9, true);
+        const mouthGlowMat = createTrackedColorMat(this, 0xc026d3, true);
+
+        // Heavy obsidian dragon torso with 3 dorsal spines
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.9, 4.4), skinMat);
+        body.position.set(0, 1.8, 0);
+        body.castShadow = true;
+        this.mesh.add(body);
+
+        for (let i = 0; i < 3; i++) {
+            const spine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 0.55), boneMat);
+            spine.position.set(0, 2.95, 1.3 - i * 1.3);
+            this.mesh.add(spine);
+        }
+
+        // 4 tucked claws/legs beneath torso
+        const legGeo = new THREE.BoxGeometry(0.55, 1.3, 0.65);
+        for (const [lx, lz] of [[-0.95, 1.2], [0.95, 1.2], [-0.95, -1.2], [0.95, -1.2]]) {
+            const leg = new THREE.Mesh(legGeo, skinMat);
+            leg.position.set(lx, 0.75, lz);
+            leg.rotation.x = 0.38;
+            leg.castShadow = true;
+            this.mesh.add(leg);
+        }
+
+        // Articulated neck + horned dragon head with hinged jaw & glowing purple eyes
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 2.1), skinMat);
+        neck.position.set(0, 2.25, 2.8);
+        neck.rotation.x = -0.18;
+        this.mesh.add(neck);
+
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0, 2.5, 4.25);
+
+        const cranium = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.25, 1.75), skinMat);
+        cranium.castShadow = true;
+        this.headGroup.add(cranium);
+
+        const upperSnout = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.55, 1.25), skinMat);
+        upperSnout.position.set(0, -0.1, 1.25);
+        this.headGroup.add(upperSnout);
+
+        for (const xSign of [-1, 1]) {
+            const horn = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.45), boneMat);
+            horn.position.set(xSign * 0.48, 0.78, -0.35);
+            horn.rotation.x = -0.3;
+            this.headGroup.add(horn);
+
+            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.14), eyeMat);
+            eye.position.set(xSign * 0.48, 0.24, 0.85);
+            this.headGroup.add(eye);
+        }
+
+        this.jawGroup = new THREE.Group();
+        this.jawGroup.position.set(0, -0.45, 0.65);
+        const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 1.35), skinMat);
+        lowerJaw.position.set(0, -0.05, 0.55);
+        const mouthInner = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.95), mouthGlowMat);
+        mouthInner.position.set(0, 0.12, 0.5);
+        this.jawGroup.add(lowerJaw, mouthInner);
+        this.headGroup.add(this.jawGroup);
+        this.mesh.add(this.headGroup);
+
+        // Two colossal wings (~12-block wingspan)
+        const buildWing = (xSign) => {
+            const wing = new THREE.Group();
+            wing.position.set(xSign * 1.0, 2.45, 0.7);
+
+            const innerBone = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.34, 0.42), boneMat);
+            innerBone.position.set(xSign * 1.6, 0.15, 0);
+            const innerMembrane = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 2.4), wingMat);
+            innerMembrane.position.set(xSign * 1.6, 0.05, -1.15);
+
+            const outerBone = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.26, 0.34), boneMat);
+            outerBone.position.set(xSign * 4.5, 0.45, -0.2);
+            outerBone.rotation.z = xSign * 0.22;
+            const outerMembrane = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 2.0), wingMat);
+            outerMembrane.position.set(xSign * 4.4, 0.3, -1.15);
+            outerMembrane.rotation.z = xSign * 0.18;
+
+            wing.add(innerBone, innerMembrane, outerBone, outerMembrane);
+            this.mesh.add(wing);
+            return wing;
+        };
+        this.leftWing = buildWing(-1);
+        this.rightWing = buildWing(1);
+
+        // 6 articulated tail segments with grey spinal ridges
+        this.tailSegments = [];
+        for (let i = 0; i < 6; i++) {
+            const seg = new THREE.Group();
+            const size = 1.05 - i * 0.1;
+            seg.position.set(0, 1.85 - i * 0.08, -2.75 - i * 1.05);
+            const segBox = new THREE.Mesh(new THREE.BoxGeometry(size, size, 1.0), skinMat);
+            const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 0.45), boneMat);
+            ridge.position.set(0, size * 0.55, 0);
+            seg.add(segBox, ridge);
+            this.mesh.add(seg);
+            this.tailSegments.push(seg);
+        }
+    }
+
+    updateAI(dt) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.shootCooldown > 0) this.shootCooldown -= dt;
+        if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+        this.hoverPhase += dt * 3.8;
+        this.diveCycle += dt;
+
+        const flap = Math.sin(this.hoverPhase) * 0.52;
+        if (this.leftWing && this.rightWing) {
+            this.leftWing.rotation.z = -flap;
+            this.rightWing.rotation.z = flap;
+        }
+        if (this.tailSegments) {
+            for (let i = 0; i < this.tailSegments.length; i++) {
+                this.tailSegments[i].position.x = Math.sin(this.hoverPhase * 0.7 - i * 0.6) * (0.14 + i * 0.08);
+            }
+        }
+        if (this.jawGroup) {
+            const chomp = this.attackAnimTimer > 0 ? Math.sin((this.attackAnimTimer / 0.5) * Math.PI) * 0.45 : 0.08;
+            this.jawGroup.rotation.x = chomp;
+        }
+
+        const { target } = findNearestBossTarget(this, 42.0, { landOnly: false, includeMinecarts: true });
+        if (target) {
+            const tPos = target.position;
+            const dx = tPos.x - this.position.x;
+            const dz = tPos.z - this.position.z;
+            const angle = Math.atan2(dx, dz);
+            this.mesh.rotation.y = angle;
+
+            const diving = (this.diveCycle % 6.0) > 4.2;
+            const desiredY = diving ? Math.max(8.0, tPos.y + 1.8) : 14.5 + Math.sin(this.hoverPhase * 0.45) * 1.4;
+            const horizDist = Math.hypot(dx, dz);
+            const moveScale = diving ? 1.25 : (horizDist > 8.5 ? 1.0 : 0.45);
+            this.velocity.x = Math.sin(angle) * this.speed * moveScale;
+            this.velocity.z = Math.cos(angle) * this.speed * moveScale;
+            this.velocity.y = THREE.MathUtils.clamp((desiredY - this.position.y) * 2.4, -5.5, 5.5);
+            this.mesh.rotation.z = Math.sin(this.hoverPhase * 0.45) * 0.14;
+
+            if (this.game?.arrows && this.shootCooldown <= 0 && horizDist < 36.0) {
+                this.shootCooldown = 2.8;
+                this.attackAnimTimer = 0.5;
+                const muzzle = this.position.clone().add(new THREE.Vector3(Math.sin(angle) * 3.8, 2.1, Math.cos(angle) * 3.8));
+                const aim = tPos.clone().add(new THREE.Vector3(0, 1.0, 0));
+                this.game.arrows.push(new Arrow(muzzle, aim, this.scene, this.world, this.game, 'mob', {
+                    damage: 28,
+                    speed: 20.0,
+                    isFire: true,
+                    isDragonFireball: true,
+                    blastRadius: 3.8
+                }));
+                sounds.playMonsterRoarSound('sky');
+            }
+
+            if (horizDist < 4.6 && Math.abs(this.position.y - tPos.y) < 3.6 && this.attackCooldown <= 0) {
+                this.attackCooldown = 1.25;
+                this.attackAnimTimer = 0.5;
+                sounds.playMonsterRoarSound('sky');
+                applyBossMeleeHit(this, target, 42, 65, 11.0, 9.5);
+            }
+        } else {
+            this.wanderTimer -= dt;
+            const limit = Math.min(this.world.width, this.world.depth) / 2 - 8;
+            if (Math.abs(this.position.x) > limit || Math.abs(this.position.z) > limit) {
+                this.wanderAngle = Math.atan2(-this.position.x, -this.position.z);
+                this.wanderTimer = 2.0;
+            } else if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.5 + Math.random() * 2.5;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (this.speed * 0.65);
+            this.velocity.z = Math.cos(this.wanderAngle) * (this.speed * 0.65);
+            const patrolY = 14.5 + Math.sin(this.hoverPhase * 0.45) * 1.1;
+            this.velocity.y = THREE.MathUtils.clamp((patrolY - this.position.y) * 2.0, -3.5, 3.5);
+            this.mesh.rotation.y = this.wanderAngle;
+            this.mesh.rotation.z = Math.sin(this.hoverPhase * 0.4) * 0.08;
+        }
+
+        if (this.position.y < 8.5 && this.velocity.y < 0) {
+            this.velocity.y = 2.4;
+        } else if (this.position.y > 20.0 && this.velocity.y > 0) {
+            this.velocity.y = -2.2;
+        }
+    }
+}
+
 
 
 

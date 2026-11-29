@@ -44,6 +44,7 @@ export function parseBlockState(type) {
 export const PASSABLE_BLOCKS = new Set([
     'water',
     'lava',
+    'nether_portal',
     'crop',
     'rail',
     'powered_rail',
@@ -120,7 +121,10 @@ export const HOSTILE_MOBS = new Set([
     'cursedthomas',
     'sandworm',
     'bloop',
-    'whaleeater'
+    'whaleeater',
+    'enderman',
+    'blaze',
+    'enderdragon'
 ]);
 
 /**
@@ -982,6 +986,13 @@ export const HOTBAR_ITEMS = [
     { type: 'spawn_optimus', label: 'Optimus', key: 'F9', category: 'special', nameId: 'Telur Optimus' },
     { type: 'spawn_bloop', label: 'Bloop', key: 'F10', category: 'special', nameId: 'Telur Bloop' },
     { type: 'spawn_whaleeater', label: 'Whale Eater', key: 'F12', category: 'special', nameId: 'Telur Whale Eater' },
+    { type: 'spawn_enderman', label: 'Enderman', key: 'F2', category: 'special', nameId: 'Telur Enderman' },
+    { type: 'spawn_blaze', label: 'Blaze', key: 'F3', category: 'special', nameId: 'Telur Blaze' },
+    { type: 'spawn_enderdragon', label: 'E. Dragon', key: 'F4', category: 'special', nameId: 'Telur Ender Dragon' },
+    { type: 'netherrack', label: 'Netherrack', key: 'F5', category: 'nature', nameId: 'Netherrack' },
+    { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
+    { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },
+    { type: 'end_portal_frame', label: 'End Frame', key: 'F1', category: 'redstone', nameId: 'End Portal Frame' },
     { type: 'coal_ore', label: 'Coal Ore', key: 'K', category: 'mineral', nameId: 'Bijih Batu Bara' },
     { type: 'iron_ore', label: 'Iron Ore', key: 'J', category: 'mineral', nameId: 'Bijih Besi' },
     { type: 'gold_ore', label: 'Gold Ore', key: 'N', category: 'mineral', nameId: 'Bijih Emas' },
@@ -2686,6 +2697,8 @@ export const CHARACTER_ROSTER = [
     { type: 'skeleton', name: 'Skeleton', group: 'monster', role: 'Monster', color: '#d4d4d8', isUnique: false, isFriendly: false },
     { type: 'witherskeleton', name: 'Wither Skeleton', group: 'monster', role: 'Monster', color: '#3f3f46', isUnique: false, isFriendly: false },
     { type: 'bloodgolem', name: 'Blood Golem', group: 'monster', role: 'Monster', color: '#991b1b', isUnique: false, isFriendly: false },
+    { type: 'enderman', name: 'Enderman', group: 'monster', role: 'Monster', color: '#a855f7', isUnique: false, isFriendly: false },
+    { type: 'blaze', name: 'Blaze', group: 'monster', role: 'Monster', color: '#f59e0b', isUnique: false, isFriendly: false },
 
     // Boss
     { type: 'traineater', name: 'Train Eater', group: 'boss', role: 'Boss', color: '#dc2626', isUnique: true, isFriendly: false },
@@ -2698,7 +2711,8 @@ export const CHARACTER_ROSTER = [
     { type: 'cursedthomas', name: 'Cursed Thomas', group: 'boss', role: 'Boss', color: '#0ea5e9', isUnique: true, isFriendly: false },
     { type: 'sandworm', name: 'Sandworm', group: 'boss', role: 'Boss', color: '#a16207', isUnique: true, isFriendly: false },
     { type: 'bloop', name: 'Bloop', group: 'boss', role: 'Boss', color: '#47687c', isUnique: true, isFriendly: false },
-    { type: 'whaleeater', name: 'Whale Eater', group: 'boss', role: 'Boss', color: '#dc2626', isUnique: true, isFriendly: false }
+    { type: 'whaleeater', name: 'Whale Eater', group: 'boss', role: 'Boss', color: '#dc2626', isUnique: true, isFriendly: false },
+    { type: 'enderdragon', name: 'Ender Dragon', group: 'boss', role: 'Boss', color: '#c026d3', isUnique: true, isFriendly: false }
 ];
 
 export function createDefaultCharacterSettings() {
@@ -2861,24 +2875,118 @@ export function rollOneBlockBonusItem(minedCount, randFn = Math.random) {
     return { ...pool[Math.floor(r * pool.length)] };
 }
 
-export function getModeStorageKeys(mode) {
+export function findNetherPortalFrame(getBlockAt, sx, sy, sz) {
+    if (typeof getBlockAt !== 'function') return null;
+    const isPortalAir = (x, y, z) => {
+        const b = getBlockAt(x, y, z);
+        return !b || normalizeBlockType(b) === 'nether_portal';
+    };
+    if (!isPortalAir(sx, sy, sz)) return null;
+
+    for (const axis of ['ew', 'ns']) {
+        const atUV = (u, y) => (axis === 'ew' ? getBlockAt(u, y, sz) : getBlockAt(sx, y, u));
+        const airUV = (u, y) => (axis === 'ew' ? isPortalAir(u, y, sz) : isPortalAir(sx, y, u));
+        const su = axis === 'ew' ? sx : sz;
+
+        let minU = su;
+        let maxU = su;
+        while (maxU - minU + 1 < 6 && airUV(minU - 1, sy)) minU--;
+        while (maxU - minU + 1 < 6 && airUV(maxU + 1, sy)) maxU++;
+
+        let minY = sy;
+        let maxY = sy;
+        while (maxY - minY + 1 < 6 && airUV(su, minY - 1)) minY--;
+        while (maxY - minY + 1 < 6 && airUV(su, maxY + 1)) maxY++;
+
+        const width = maxU - minU + 1;
+        const height = maxY - minY + 1;
+        if (width < 2 || width > 6 || height < 3 || height > 6) continue;
+
+        let valid = true;
+        const interior = [];
+        for (let u = minU; u <= maxU && valid; u++) {
+            for (let y = minY; y <= maxY && valid; y++) {
+                if (!airUV(u, y)) {
+                    valid = false;
+                } else {
+                    interior.push(axis === 'ew' ? { x: u, y, z: sz } : { x: sx, y, z: u });
+                }
+            }
+        }
+        if (!valid) continue;
+
+        for (let u = minU; u <= maxU && valid; u++) {
+            if (normalizeBlockType(atUV(u, minY - 1)) !== 'obsidian') valid = false;
+            if (normalizeBlockType(atUV(u, maxY + 1)) !== 'obsidian') valid = false;
+        }
+        for (let y = minY; y <= maxY && valid; y++) {
+            if (normalizeBlockType(atUV(minU - 1, y)) !== 'obsidian') valid = false;
+            if (normalizeBlockType(atUV(maxU + 1, y)) !== 'obsidian') valid = false;
+        }
+
+        if (valid) {
+            return {
+                axis,
+                interior,
+                minU,
+                maxU,
+                minY,
+                maxY,
+                fixedCoord: axis === 'ew' ? sz : sx
+            };
+        }
+    }
+
+    return null;
+}
+
+export function findCompletedEndPortalRing(getBlockAt, fx, fy, fz) {
+    if (typeof getBlockAt !== 'function') return null;
+    if (getBlockAt(fx, fy, fz) !== 'end_portal_frame_on') return null;
+
+    const ringOffsets = [
+        [-1, -2], [0, -2], [1, -2],
+        [2, -1], [2, 0], [2, 1],
+        [-1, 2], [0, 2], [1, 2],
+        [-2, -1], [-2, 0], [-2, 1]
+    ];
+
+    for (const [rx, rz] of ringOffsets) {
+        const cx = fx - rx;
+        const cz = fz - rz;
+        if (!ringOffsets.every(([ox, oz]) => getBlockAt(cx + ox, fy, cz + oz) === 'end_portal_frame_on')) {
+            continue;
+        }
+        const interior = [];
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+                interior.push({ x: cx + dx, y: fy, z: cz + dz });
+            }
+        }
+        return { centerX: cx, centerY: fy, centerZ: cz, interior };
+    }
+    return null;
+}
+
+export function getModeStorageKeys(mode, dimension = 'overworld') {
+    const dimSuffix = dimension === 'nether' ? '-nether' : '';
     if (mode === GAME_MODES.SURVIVAL) {
         return {
-            world: 'nizamcraft-save-survival',
+            world: `nizamcraft-save-survival${dimSuffix}`,
             player: 'nizamcraft-player-survival',
-            chests: 'nizamcraft-chests-survival'
+            chests: `nizamcraft-chests-survival${dimSuffix}`
         };
     }
     if (mode === GAME_MODES.SKYBLOCK) {
         return {
-            world: 'nizamcraft-save-skyblock',
+            world: `nizamcraft-save-skyblock${dimSuffix}`,
             player: 'nizamcraft-player-skyblock',
-            chests: 'nizamcraft-chests-skyblock'
+            chests: `nizamcraft-chests-skyblock${dimSuffix}`
         };
     }
     return {
-        world: 'nizamcraft-save',
+        world: `nizamcraft-save${dimSuffix}`,
         player: 'nizamcraft-player',
-        chests: 'nizamcraft-chests'
+        chests: `nizamcraft-chests${dimSuffix}`
     };
 }

@@ -2126,12 +2126,221 @@ textures.whaleEaterEye = createPixelTexture((ctx) => {
     ctx.fillRect(0, 14, 16, 2);
 });
 
+// 72. End Portal Frame (Top & Side)
+textures.endPortalFrameTop = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#2b5d57';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#163230';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    // Cream end-stone ornamental inlay ring
+    ctx.fillStyle = '#d9d59e';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillStyle = '#3b7a6f';
+    ctx.fillRect(3, 3, 10, 10);
+    // Dark central socket
+    ctx.fillStyle = '#081615';
+    ctx.fillRect(5, 5, 6, 6);
+    ctx.fillStyle = '#5eead4';
+    for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) {
+        ctx.fillRect(x, y, 1, 1);
+    }
+});
+
+textures.endPortalFrameSide = createPixelTexture((ctx) => {
+    // Pale sandy end-stone lower body
+    ctx.fillStyle = '#d9d59e';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#c4bf86';
+    for (const [x, y] of [[2, 9], [6, 11], [11, 10], [4, 14], [13, 13], [9, 14]]) {
+        ctx.fillRect(x, y, 2, 1);
+    }
+    // Upper teal-slate trim with dark border
+    ctx.fillStyle = '#2b5d57';
+    ctx.fillRect(0, 0, 16, 6);
+    ctx.fillStyle = '#163230';
+    ctx.fillRect(0, 5, 16, 2);
+    ctx.fillRect(0, 0, 1, 7);
+    ctx.fillRect(15, 0, 1, 7);
+    ctx.fillStyle = '#d9d59e';
+    ctx.fillRect(2, 2, 12, 2);
+});
+
+// 73. Nether Portal Vortex
+textures.netherPortal = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#6d28d9';
+    ctx.fillRect(0, 0, 16, 16);
+    const swirls = [
+        [1, 1, 6, 3, '#9333ea'],
+        [8, 2, 6, 4, '#c084fc'],
+        [2, 5, 5, 5, '#c084fc'],
+        [7, 6, 4, 4, '#e879f9'],
+        [11, 7, 4, 5, '#9333ea'],
+        [1, 11, 6, 4, '#9333ea'],
+        [8, 11, 6, 3, '#e879f9']
+    ];
+    for (const [x, y, w, h, c] of swirls) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = '#581c87';
+    for (const [x, y] of [[0, 4], [14, 0], [5, 10], [10, 14]]) {
+        ctx.fillRect(x, y, 2, 2);
+    }
+});
+
+// 74. Netherrack, Glowstone & Nether Brick
+textures.netherrack = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#6e2626';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let x = 0; x < 16; x++) {
+        for (let y = 0; y < 16; y++) {
+            const h = (x * 7 + y * 13) % 11;
+            if (h < 3) {
+                ctx.fillStyle = '#521818';
+                ctx.fillRect(x, y, 1, 1);
+            } else if (h >= 8) {
+                ctx.fillStyle = '#8c3737';
+                ctx.fillRect(x, y, 1, 1);
+            }
+        }
+    }
+});
+
+textures.glowstone = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#f5b82e';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    ctx.fillRect(7, 2, 2, 12);
+    ctx.fillRect(2, 7, 12, 2);
+    ctx.fillStyle = '#78350f';
+    for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14], [7, 7]]) {
+        ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = '#fde047';
+    for (const [x, y, w, h] of [[2, 2, 4, 4], [10, 2, 4, 4], [2, 10, 4, 4], [10, 10, 4, 4]]) {
+        ctx.fillRect(x, y, w, h);
+    }
+});
+
+textures.netherBrick = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#3b161b';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#220a0d';
+    ctx.fillRect(0, 3, 16, 1);
+    ctx.fillRect(0, 7, 16, 1);
+    ctx.fillRect(0, 11, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(4, 0, 1, 3);
+    ctx.fillRect(12, 0, 1, 3);
+    ctx.fillRect(0, 4, 1, 3);
+    ctx.fillRect(8, 4, 1, 3);
+    ctx.fillRect(4, 8, 1, 3);
+    ctx.fillRect(12, 8, 1, 3);
+    ctx.fillRect(8, 12, 1, 3);
+    ctx.fillStyle = '#4e1f26';
+    for (const [x, y] of [[1, 1], [9, 1], [3, 5], [11, 5], [1, 9], [10, 13]]) {
+        ctx.fillRect(x, y, 2, 1);
+    }
+});
+
+// 75. Enderman Skin & Face
+textures.endermanSkin = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#0b0b0f';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#191922';
+    for (const [x, y] of [[2, 2], [9, 3], [5, 7], [13, 6], [3, 12], [11, 13], [7, 14]]) {
+        ctx.fillRect(x, y, 2, 2);
+    }
+});
+
+textures.endermanFace = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#0b0b0f';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#191922';
+    ctx.fillRect(2, 2, 3, 2);
+    ctx.fillRect(11, 3, 3, 2);
+    // Glowing magenta-purple eyes with pale pupils
+    ctx.fillStyle = '#d946ef';
+    ctx.fillRect(1, 7, 5, 2);
+    ctx.fillRect(10, 7, 5, 2);
+    ctx.fillStyle = '#f5d0fe';
+    ctx.fillRect(3, 7, 2, 2);
+    ctx.fillRect(11, 7, 2, 2);
+});
+
+// 76. Blaze Head & Rod
+textures.blazeHead = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, 0, 16, 7);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, 7, 16, 4);
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(0, 11, 16, 3);
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(0, 14, 16, 2);
+    // White outer corners + dark brown eyes
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(2, 6, 4, 2);
+    ctx.fillRect(10, 6, 4, 2);
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(3, 6, 2, 2);
+    ctx.fillRect(11, 6, 2, 2);
+});
+
+textures.blazeRod = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, 0, 16, 5);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, 5, 16, 5);
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(0, 10, 16, 4);
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(0, 14, 16, 2);
+});
+
+// 77. Ender Dragon Skin & Wing
+textures.enderDragonSkin = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#27272a';
+    for (const [x, y, w, h] of [[1, 1, 5, 3], [9, 2, 5, 3], [2, 7, 6, 3], [10, 8, 4, 4], [3, 12, 5, 3]]) {
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(0, 5, 16, 1);
+    ctx.fillRect(0, 11, 16, 1);
+});
+
+textures.enderDragonWing = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#140c1f';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#3b0764';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 7, 16, 1);
+    ctx.fillRect(7, 0, 1, 16);
+    ctx.fillStyle = '#1f1030';
+    ctx.fillRect(2, 3, 4, 3);
+    ctx.fillRect(10, 9, 4, 4);
+});
+
 const BLOCK_TEXTURE_KEY = {
     grass: 'grassSide',
     dirt: 'dirt',
     stone: 'stone',
     cobblestone: 'cobblestone',
     obsidian: 'obsidian',
+    end_portal_frame: 'endPortalFrameTop',
+    nether_portal: 'netherPortal',
+    netherrack: 'netherrack',
+    glowstone: 'glowstone',
+    nether_brick: 'netherBrick',
     wood: 'woodSide',
     planks: 'planks',
     bookshelf: 'bookshelfSide',

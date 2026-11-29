@@ -98,11 +98,17 @@ export const BLOCK_TYPES = {
     redstone: { id: 37, name: 'Redstone', color: 0xdc2626 },
     laser: { id: 38, name: 'Laser', color: 0xef4444 },
     saw: { id: 39, name: 'Saw', color: 0x94a3b8 },
-    cobblestone: { id: 40, name: 'Cobblestone', color: 0x7a7a7a }
+    cobblestone: { id: 40, name: 'Cobblestone', color: 0x7a7a7a },
+    end_portal_frame: { id: 41, name: 'End Portal Frame', color: 0x3b7a6f },
+    nether_portal: { id: 42, name: 'Nether Portal', color: 0x9333ea },
+    netherrack: { id: 43, name: 'Netherrack', color: 0x6e2626 },
+    glowstone: { id: 44, name: 'Glowstone', color: 0xf5b82e },
+    nether_brick: { id: 45, name: 'Nether Brick', color: 0x3b161b }
 };
 
 const TRANSPARENT_BASE_TYPES = new Set([
     'water',
+    'nether_portal',
     'leaf',
     'rail',
     'powered_rail',
@@ -139,7 +145,8 @@ export class World {
             'sand', 'farmland', 'lucky', 'magma', 'crop', 'coal_ore',
             'iron_ore', 'gold_ore', 'lapis_ore', 'bookshelf', 'chest', 'crafting',
             'enchanting_table', 'piston', 'rail', 'powered_rail', 'redstone',
-            'laser', 'saw', 'pressure_plate', 'button', 'lever', 'dispenser'
+            'laser', 'saw', 'pressure_plate', 'button', 'lever', 'dispenser',
+            'end_portal_frame', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
         ];
 
         this.highlightBox = null;
@@ -362,7 +369,34 @@ export class World {
             side: THREE.DoubleSide
         });
 
+        const frameTopMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameTop });
+        const frameSideMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameSide });
+        const endPortalEyeMat = new THREE.MeshLambertMaterial({
+            color: 0x10b981,
+            emissive: new THREE.Color(0x059669),
+            emissiveIntensity: 0.75
+        });
+        const netherPortalMat = new THREE.MeshLambertMaterial({
+            map: textures.netherPortal,
+            transparent: true,
+            opacity: 0.78,
+            emissive: new THREE.Color(0x9333ea),
+            emissiveIntensity: 0.85,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+        const netherrackMat = new THREE.MeshLambertMaterial({ map: textures.netherrack });
+        const glowstoneMat = new THREE.MeshLambertMaterial({
+            map: textures.glowstone,
+            emissive: new THREE.Color(0xd97706),
+            emissiveIntensity: 0.55
+        });
+        const netherBrickMat = new THREE.MeshLambertMaterial({ map: textures.netherBrick });
+
         const geometry = new THREE.BoxGeometry(1, 1, 1);
+        const netherPortalGeo = new THREE.BoxGeometry(1, 1, 0.24);
+        const endPortalEyeGeo = new THREE.BoxGeometry(0.36, 0.18, 0.36);
+        endPortalEyeGeo.translate(0, 0.56, 0);
         const railGeo = new THREE.BoxGeometry(1, 0.06, 1);
         railGeo.translate(0, -0.47, 0);
         const railSlopeGeo = new THREE.BoxGeometry(1, 0.06, Math.SQRT2);
@@ -402,7 +436,8 @@ export class World {
             saw: sawBaseGeo,
             pressure_plate: plateGeo,
             button: buttonGeo,
-            lever: leverGeo
+            lever: leverGeo,
+            nether_portal: netherPortalGeo
         };
 
         const maxCounts = {
@@ -444,7 +479,12 @@ export class World {
             pressure_plate: 2000,
             button: 2000,
             lever: 2000,
-            dispenser: 2000
+            dispenser: 2000,
+            end_portal_frame: 2000,
+            nether_portal: 2000,
+            netherrack: 45000,
+            glowstone: 4000,
+            nether_brick: 8000
         };
 
         const materialConfigs = {
@@ -486,7 +526,12 @@ export class World {
             pressure_plate: [woodSideMat, woodSideMat, pressurePlateTopMat, woodTopMat, woodSideMat, woodSideMat],
             button: [stoneMat, stoneMat, buttonTopMat, stoneMat, stoneMat, stoneMat],
             lever: [stoneMat, stoneMat, leverTopMat, stoneMat, stoneMat, stoneMat],
-            dispenser: [stoneMat, stoneMat, stoneMat, stoneMat, dispenserFrontMat, stoneMat]
+            dispenser: [stoneMat, stoneMat, stoneMat, stoneMat, dispenserFrontMat, stoneMat],
+            end_portal_frame: [frameSideMat, frameSideMat, frameTopMat, frameSideMat, frameSideMat, frameSideMat],
+            nether_portal: netherPortalMat,
+            netherrack: netherrackMat,
+            glowstone: glowstoneMat,
+            nether_brick: netherBrickMat
         };
 
         this.blockTypesList.forEach(type => {
@@ -494,7 +539,7 @@ export class World {
             const blockGeo = geometryConfigs[type] || geometry;
             const maxInst = maxCounts[type] || 2000;
             const instMesh = new THREE.InstancedMesh(blockGeo, mat, maxInst);
-            instMesh.castShadow = (type !== 'water' && type !== 'lava');
+            instMesh.castShadow = (type !== 'water' && type !== 'lava' && type !== 'nether_portal');
             instMesh.receiveShadow = true;
             // Prevent Three.js from caching an empty boundingSphere (radius = -1) on meshes that start at count = 0
             instMesh.frustumCulled = false;
@@ -519,7 +564,8 @@ export class World {
             ['piston_head_rod', pistonHeadRodGeo, woodSideMat, 2000],
             ['lever_handle_off', leverHandleOffGeo, leverHandleOffMat, 2000],
             ['lever_handle_on', leverHandleOnGeo, leverHandleOnMat, 2000],
-            ['pressure_plate_depressed', plateDepressedGeo, [woodSideMat, woodSideMat, pressurePlatePressedMat, woodTopMat, woodSideMat, woodSideMat], 2000]
+            ['pressure_plate_depressed', plateDepressedGeo, [woodSideMat, woodSideMat, pressurePlatePressedMat, woodTopMat, woodSideMat, woodSideMat], 2000],
+            ['end_portal_eye', endPortalEyeGeo, endPortalEyeMat, 2000]
         ];
 
         auxConfigs.forEach(([key, geo, mat, maxInst]) => {
@@ -645,6 +691,120 @@ export class World {
         // Starter chest opposite the tree
         const cIdx = this.getGridIndex(SKYBLOCK_CHEST_POS.x, SKYBLOCK_CHEST_POS.y, SKYBLOCK_CHEST_POS.z);
         if (cIdx !== -1) this.grid[cIdx] = 'chest';
+
+        this.updateMesh();
+    }
+
+    generateNetherTerrain() {
+        this.loadedFromSave = false;
+        this.grid = new Array(this.width * this.height * this.depth);
+
+        for (let lx = 0; lx < this.width; lx++) {
+            const wx = lx + this.xOffset;
+            for (let lz = 0; lz < this.depth; lz++) {
+                const wz = lz + this.zOffset;
+                const distOrigin = Math.hypot(wx, wz);
+                const wave = Math.sin(wx * 0.14) * 2.1 + Math.cos(wz * 0.16) * 2.1 + Math.sin((wx + wz) * 0.08) * 1.3;
+                const h = distOrigin <= 8 ? 6 : Math.max(2, Math.min(9, Math.round(4.8 + wave)));
+
+                for (let y = 0; y <= h; y++) {
+                    const idx = this.getGridIndex(wx, y, wz);
+                    if (idx === -1) continue;
+                    if (y === 0) {
+                        this.grid[idx] = 'obsidian';
+                    } else if (y === 4 && h === 4 && Math.abs(wx) > 6) {
+                        this.grid[idx] = 'magma';
+                    } else if (y < h - 1 && (lx * 17 + y * 31 + lz * 13) % 29 === 0) {
+                        this.grid[idx] = 'quartz';
+                    } else if (y < h - 1 && (lx * 23 + y * 19 + lz * 7) % 41 === 0) {
+                        this.grid[idx] = 'gold_ore';
+                    } else {
+                        this.grid[idx] = 'netherrack';
+                    }
+                }
+
+                // Volcanic lava sea in low basins
+                if (h <= 3) {
+                    for (let y = h + 1; y <= 3; y++) {
+                        const lIdx = this.getGridIndex(wx, y, wz);
+                        if (lIdx !== -1) this.grid[lIdx] = 'lava_source';
+                    }
+                }
+
+                // Hanging Nether ceiling ribs & glowing crystal clusters
+                const ceilArch = Math.sin(wx * 0.12) * Math.cos(wz * 0.12);
+                if (distOrigin > 10 && ceilArch > 0.25) {
+                    const ceilMin = ceilArch > 0.65 ? 18 : 20;
+                    for (let y = ceilMin; y <= 22; y++) {
+                        const cIdx = this.getGridIndex(wx, y, wz);
+                        if (cIdx !== -1) this.grid[cIdx] = 'netherrack';
+                    }
+                    if ((Math.abs(wx) % 7 === 0) && (Math.abs(wz) % 7 === 0)) {
+                        const gIdx = this.getGridIndex(wx, ceilMin - 1, wz);
+                        if (gIdx !== -1) this.grid[gIdx] = 'glowstone';
+                    }
+                }
+            }
+        }
+
+        // Safe central spawn plaza around return portal
+        for (let wx = -4; wx <= 4; wx++) {
+            for (let wz = -4; wz <= 4; wz++) {
+                for (let y = 1; y <= 6; y++) {
+                    const idx = this.getGridIndex(wx, y, wz);
+                    if (idx !== -1) this.grid[idx] = 'netherrack';
+                }
+                for (let y = 7; y <= 16; y++) {
+                    const idx = this.getGridIndex(wx, y, wz);
+                    if (idx !== -1) this.grid[idx] = undefined;
+                }
+            }
+        }
+
+        // Nether Brick Fortress platform & corner glowstone towers (x in 10..22, z in -6..6)
+        for (let wx = 10; wx <= 22; wx++) {
+            for (let wz = -6; wz <= 6; wz++) {
+                for (let y = 1; y <= 6; y++) {
+                    const sIdx = this.getGridIndex(wx, y, wz);
+                    if (sIdx !== -1 && !this.grid[sIdx]) this.grid[sIdx] = 'netherrack';
+                }
+                const deckIdx = this.getGridIndex(wx, 7, wz);
+                if (deckIdx !== -1) this.grid[deckIdx] = 'nether_brick';
+
+                const isEdge = wx === 10 || wx === 22 || wz === -6 || wz === 6;
+                const isCorner = (wx === 10 || wx === 22) && (wz === -6 || wz === 6);
+                if (isEdge && !(wx === 10 && Math.abs(wz) <= 1)) {
+                    const wallH = isCorner ? 10 : 8;
+                    for (let y = 8; y <= wallH; y++) {
+                        const wIdx = this.getGridIndex(wx, y, wz);
+                        if (wIdx !== -1) this.grid[wIdx] = 'nether_brick';
+                    }
+                    if (isCorner) {
+                        const lampIdx = this.getGridIndex(wx, 11, wz);
+                        if (lampIdx !== -1) this.grid[lampIdx] = 'glowstone';
+                    }
+                }
+            }
+        }
+        // Steps connecting central plaza to fortress
+        for (let wz = -1; wz <= 1; wz++) {
+            for (let wx = 6; wx <= 9; wx++) {
+                const stepIdx = this.getGridIndex(wx, 7, wz);
+                if (stepIdx !== -1 && wx >= 8) this.grid[stepIdx] = 'nether_brick';
+                const baseIdx = this.getGridIndex(wx, 6, wz);
+                if (baseIdx !== -1) this.grid[baseIdx] = 'nether_brick';
+            }
+        }
+
+        // Pre-lit Return Nether Portal at z = -3 (4x5 obsidian frame + 2x3 portal interior)
+        for (let px = -1; px <= 2; px++) {
+            for (let py = 7; py <= 11; py++) {
+                const idx = this.getGridIndex(px, py, -3);
+                if (idx === -1) continue;
+                const isBorder = px === -1 || px === 2 || py === 7 || py === 11;
+                this.grid[idx] = isBorder ? 'obsidian' : 'nether_portal_ew';
+            }
+        }
 
         this.updateMesh();
     }
@@ -797,6 +957,14 @@ export class World {
                                 } else {
                                     pushToMap(this.instancedMeshMap, counts, 'pressure_plate', worldX, y, worldZ, identityQuat);
                                 }
+                            } else if (baseType === 'end_portal_frame') {
+                                pushToMap(this.instancedMeshMap, counts, 'end_portal_frame', worldX, y, worldZ, identityQuat);
+                                if (parsed.active) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'end_portal_eye', worldX, y, worldZ, identityQuat);
+                                }
+                            } else if (baseType === 'nether_portal') {
+                                const q = parsed.shape === 'ns' ? RAIL_Y_QUATS.ew : identityQuat;
+                                pushToMap(this.instancedMeshMap, counts, 'nether_portal', worldX, y, worldZ, q);
                             } else {
                                 const q = baseType === 'button' ? (FACING_QUATS[parsed.facing] || identityQuat) : identityQuat;
                                 pushToMap(this.instancedMeshMap, counts, baseType, worldX, y, worldZ, q);

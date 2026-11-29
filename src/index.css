@@ -601,7 +601,8 @@ body:not(.in-game) #mobile-actions-container {
 #armor-bar-container,
 #xp-bar-container,
 #held-item-badge,
-#oneblock-badge {
+#oneblock-badge,
+#dimension-badge {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -625,6 +626,14 @@ body:not(.in-game) #mobile-actions-container {
 #oneblock-badge.skyblock-mode {
     border-color: rgba(56, 189, 248, 0.52);
     color: #bae6fd;
+}
+
+#dimension-badge {
+    border-color: rgba(248, 113, 113, 0.55);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #fecaca;
+    white-space: nowrap;
 }
 
 #held-item-badge {

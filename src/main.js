@@ -256,6 +256,29 @@ function ensureSkyblockSpawnSafe() {
     world.addBlock(0, 6, 0, 'grass', true);
 }
 
+function ensureSkyblockStarterResources() {
+    if (!isSkyblockMode()) return;
+    const chestKey = `${SKYBLOCK_CHEST_POS.x},${SKYBLOCK_CHEST_POS.y},${SKYBLOCK_CHEST_POS.z}`;
+    const hasChestBlock = normalizeBlockType(world.getBlockAt(SKYBLOCK_CHEST_POS.x, SKYBLOCK_CHEST_POS.y, SKYBLOCK_CHEST_POS.z)) === 'chest';
+    if (hasChestBlock) {
+        const curChest = game.chests[chestKey];
+        if (!Array.isArray(curChest) || curChest.every(slot => !slot)) {
+            game.chests[chestKey] = createSkyblockStarterChestItems();
+        }
+    }
+
+    const hasTypeInSlots = (slots, targetType) => Array.isArray(slots) && slots.some(s => s && s.type === targetType && (s.count || 0) > 0);
+    const hasTypeInChests = (targetType) => Object.values(game.chests || {}).some(slots => hasTypeInSlots(slots, targetType));
+    const hasTypeInWorld = (prefix) => world.grid.some(t => typeof t === 'string' && t.startsWith(prefix));
+
+    if (!hasTypeInSlots(player.inventory, 'water') && !hasTypeInChests('water') && !hasTypeInWorld('water')) {
+        insertItemIntoSlots(player.inventory, { type: 'water', count: 2 });
+    }
+    if (!hasTypeInSlots(player.inventory, 'lava') && !hasTypeInChests('lava') && !hasTypeInWorld('lava')) {
+        insertItemIntoSlots(player.inventory, { type: 'lava', count: 2 });
+    }
+}
+
 player.onBeforeRespawn = () => {
     if (isOneBlockMode()) {
         ensureOneBlockExists();
@@ -643,8 +666,12 @@ function loadModeState(mode) {
 
     if (world.load(keys.world)) {
         if (isSurvivalLikeMode(mode)) {
-            player.resetSurvivalInventory();
-            if (mode === GAME_MODES.SURVIVAL) ensureOneBlockExists();
+            if (mode === GAME_MODES.SKYBLOCK) {
+                player.resetSkyblockInventory();
+            } else {
+                player.resetSurvivalInventory();
+                ensureOneBlockExists();
+            }
         } else {
             player.resetDefaultInventory();
             hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
@@ -652,6 +679,7 @@ function loadModeState(mode) {
         restorePlayerAndChests(keys);
         if (isSurvivalLikeMode(mode)) {
             if (mode === GAME_MODES.SURVIVAL) ensureOneBlockExists();
+            if (mode === GAME_MODES.SKYBLOCK) ensureSkyblockStarterResources();
             selectedBlockType = player.inventory[0]?.type || null;
         }
     } else {
@@ -664,7 +692,7 @@ function loadModeState(mode) {
             world.generateSkyblockTerrain();
             const chestKey = `${SKYBLOCK_CHEST_POS.x},${SKYBLOCK_CHEST_POS.y},${SKYBLOCK_CHEST_POS.z}`;
             game.chests[chestKey] = createSkyblockStarterChestItems();
-            player.resetSurvivalInventory();
+            player.resetSkyblockInventory();
             selectedBlockType = player.inventory[0]?.type || null;
         } else {
             world.generateTerrain();
@@ -782,7 +810,7 @@ function handleReset() {
         player.resetSurvivalInventory();
         world.reset(GAME_MODES.SURVIVAL, keys.world);
     } else if (isSkyblockMode()) {
-        player.resetSurvivalInventory();
+        player.resetSkyblockInventory();
         world.reset(GAME_MODES.SKYBLOCK, keys.world);
         const chestKey = `${SKYBLOCK_CHEST_POS.x},${SKYBLOCK_CHEST_POS.y},${SKYBLOCK_CHEST_POS.z}`;
         game.chests[chestKey] = createSkyblockStarterChestItems();
@@ -1247,6 +1275,8 @@ const contextPromptEl = document.getElementById('context-prompt');
 const mobilePrimaryBtn = document.getElementById('mobile-btn-primary');
 const mobileSecondaryBtn = document.getElementById('mobile-btn-secondary');
 const mobileAuxBtn = document.getElementById('mobile-btn-aux');
+const mobileMinecartBtn = document.getElementById('mobile-minecart-btn');
+const mobileMinecartLabel = document.getElementById('mobile-minecart-label');
 const mobilePrimaryIcon = document.getElementById('mobile-icon-primary');
 const mobileSecondaryIcon = document.getElementById('mobile-icon-secondary');
 const mobileAuxIcon = document.getElementById('mobile-icon-aux');
@@ -1634,7 +1664,23 @@ function syncContextualHUD(target) {
     }
     mobileAuxBtn?.classList.toggle('target-plant', canPlant);
 
-    // 4. Desktop/Center Crosshair Context Label
+    // 4. Mobile One-Tap Minecart Boarding Pill
+    if (mobileMinecartBtn && mobileMinecartLabel) {
+        const showMobile = (player.isTouch || window.innerWidth <= 950) && document.body.classList.contains('in-game');
+        if (showMobile && player.ridingMinecart) {
+            mobileMinecartBtn.style.display = 'inline-flex';
+            mobileMinecartBtn.classList.add('is-riding');
+            mobileMinecartLabel.textContent = 'Turun Minecart';
+        } else if (showMobile && findNearestBoardableMinecart(4.8)) {
+            mobileMinecartBtn.style.display = 'inline-flex';
+            mobileMinecartBtn.classList.remove('is-riding');
+            mobileMinecartLabel.textContent = 'Naik Minecart';
+        } else {
+            mobileMinecartBtn.style.display = 'none';
+        }
+    }
+
+    // 5. Desktop/Center Crosshair Context Label
     if (contextPromptEl && promptText !== lastPromptText) {
         contextPromptEl.textContent = promptText;
         contextPromptEl.classList.toggle('visible', promptText.length > 0);
@@ -2341,6 +2387,13 @@ function handleSecondaryAction() {
         return;
     }
 
+    if (blockToPlace !== 'minecart') {
+        const nearbyCart = findNearestBoardableMinecart(3.2);
+        if (nearbyCart && mountMinecart(nearbyCart)) {
+            return;
+        }
+    }
+
     if (!blockToPlace) {
         sounds.playClickSound();
         return;
@@ -2670,23 +2723,41 @@ document.getElementById('mobile-bag-btn')?.addEventListener('click', toggleInven
 document.getElementById('mobile-workbench-btn')?.addEventListener('click', toggleWorkbenchModal);
 document.getElementById('mobile-pause-btn')?.addEventListener('click', exitGame);
 
-mobilePrimaryBtn?.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    handlePrimaryAction();
-});
+function bindMobileTap(el, handler) {
+    if (!el) return;
+    let lastTouchMs = 0;
+    el.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        lastTouchMs = performance.now();
+        handler();
+    });
+    el.addEventListener('click', (e) => {
+        if (performance.now() - lastTouchMs < 450) return;
+        e.preventDefault();
+        handler();
+    });
+}
 
-mobileSecondaryBtn?.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    handleSecondaryAction();
-});
-
-mobileAuxBtn?.addEventListener('touchstart', (e) => {
-    e.preventDefault();
+bindMobileTap(mobilePrimaryBtn, handlePrimaryAction);
+bindMobileTap(mobileSecondaryBtn, handleSecondaryAction);
+bindMobileTap(mobileAuxBtn, () => {
     player.swing();
     if (activePlantTarget) {
         plantSeed();
     } else {
         shootPlayerArrow();
+    }
+});
+bindMobileTap(mobileMinecartBtn, () => {
+    if (player.ridingMinecart) {
+        player.ridingMinecart.dismountRider();
+        return;
+    }
+    const cart = findNearestBoardableMinecart(4.8);
+    if (cart) {
+        mountMinecart(cart);
+    } else {
+        game.showNotification('Tidak ada Minecart di dekatmu.');
     }
 });
 

@@ -116,7 +116,8 @@ body:not(.in-game) #hotbar-wrapper,
 body:not(.in-game) #crosshair,
 body:not(.in-game) #context-prompt,
 body:not(.in-game) #mobile-joystick-container,
-body:not(.in-game) #mobile-actions-container {
+body:not(.in-game) #mobile-actions-container,
+body:not(.in-game) #mobile-minecart-btn {
     display: none !important;
 }
 
@@ -2322,6 +2323,39 @@ body:not(.in-game) #mobile-actions-container {
 #mobile-btn-aux.target-plant {
     background: var(--accent-emerald);
     border-color: rgba(110, 231, 183, 0.75);
+}
+
+.mobile-cart-pill {
+    position: fixed;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 150px);
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 105;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 15px;
+    border-radius: 999px;
+    background: rgba(4, 120, 87, 0.92);
+    border: 1.5px solid rgba(110, 231, 183, 0.85);
+    color: #ecfdf5;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
+}
+
+.mobile-cart-pill.is-riding {
+    background: rgba(180, 83, 9, 0.92);
+    border-color: rgba(251, 191, 36, 0.88);
+    color: #fef3c7;
+}
+
+.mobile-cart-pill:active {
+    transform: scale(0.95);
 }
 
 body.is-mobile #mobile-top-bar {

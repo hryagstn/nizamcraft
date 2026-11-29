@@ -97,37 +97,34 @@ textures.grassSide = createPixelTexture((ctx) => {
     }
 });
 
-// 4b. Cobblestone (interlocking grey stones with crisp dark crevices)
+// 4b. Cobblestone (rounded interlocking pebble mosaic matching classic Minecraft cobblestone)
 textures.cobblestone = createPixelTexture((ctx) => {
-    ctx.fillStyle = '#4e4e4e';
-    ctx.fillRect(0, 0, 16, 16);
-
-    const stones = [
-        [0, 0, 6, 4, '#888888', '#a3a3a3'],
-        [7, 0, 5, 3, '#727272', '#909090'],
-        [13, 0, 3, 4, '#848484', '#9e9e9e'],
-        [0, 5, 4, 4, '#6e6e6e', '#8b8b8b'],
-        [5, 4, 6, 4, '#929292', '#b0b0b0'],
-        [12, 5, 4, 4, '#757575', '#919191'],
-        [0, 10, 5, 3, '#8b8b8b', '#a8a8a8'],
-        [6, 9, 5, 4, '#707070', '#8d8d8d'],
-        [12, 10, 4, 3, '#8c8c8c', '#a9a9a9'],
-        [1, 14, 5, 2, '#7b7b7b', '#989898'],
-        [7, 14, 6, 2, '#8a8a8a', '#a6a6a6'],
-        [14, 14, 2, 2, '#6c6c6c', '#868686']
+    const palette = ['#4c4c4c', '#5c5c5c', '#6b6b6b', '#7c7c7c', '#909090', '#a6a6a6'];
+    const rows = [
+        '2343210134543210',
+        '3454321245543212',
+        '2343210134432101',
+        '1221101223321012',
+        '0100123432101233',
+        '2212345543212344',
+        '3323455432123454',
+        '2212344321012343',
+        '1101222110121221',
+        '0122100123432100',
+        '2344321234543211',
+        '3455432345543222',
+        '3443321234432111',
+        '1221100122210012',
+        '0101233210012332',
+        '1212344321123443'
     ];
-    for (const [sx, sy, sw, sh, fill, hi] of stones) {
-        ctx.fillStyle = fill;
-        ctx.fillRect(sx, sy, sw, sh);
-        ctx.fillStyle = hi;
-        ctx.fillRect(sx, sy, Math.max(1, sw - 1), 1);
-        ctx.fillRect(sx, sy, 1, Math.max(1, sh - 1));
+    for (let y = 0; y < 16; y++) {
+        const row = rows[y];
+        for (let x = 0; x < 16; x++) {
+            ctx.fillStyle = palette[Number(row[x])] || '#7c7c7c';
+            ctx.fillRect(x, y, 1, 1);
+        }
     }
-    ctx.fillStyle = '#5c5c5c';
-    ctx.fillRect(3, 2, 2, 1);
-    ctx.fillRect(8, 6, 2, 1);
-    ctx.fillRect(2, 11, 2, 1);
-    ctx.fillRect(13, 7, 2, 1);
 });
 
 // 4. Stone

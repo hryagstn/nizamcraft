@@ -160,6 +160,19 @@ export class Player {
         this.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
     }
 
+    resetSkyblockInventory() {
+        this.xp = 0;
+        this.xpLevel = 0;
+        this.enchantSeed = Math.floor(Math.random() * 100000) + 1;
+        this.inventory = Array(24).fill(null);
+        this.inventory[0] = { type: 'pickaxe_wood', count: 1 };
+        this.inventory[1] = { type: 'water', count: 2 };
+        this.inventory[2] = { type: 'lava', count: 2 };
+        this.inventory[3] = { type: 'dirt', count: 8 };
+        this.inventory[4] = { type: 'golden_apple', count: 2 };
+        this.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
+    }
+
     respawn() {
         this.onBeforeRespawn?.();
         let startX = 0;

@@ -1382,7 +1382,7 @@ export class World {
                             const belowIdx = idx - strideY;
                             const belowBlock = this.grid[belowIdx];
                             if (belowBlock && belowBlock.startsWith('water_')) {
-                                const formed = belowBlock === 'water_source' ? 'stone' : 'cobblestone';
+                                const formed = 'cobblestone';
                                 toRemove.add(belowIdx);
                                 propose(belowIdx, formed);
                                 steamCoords.push(belowIdx);

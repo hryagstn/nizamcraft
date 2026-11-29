@@ -1715,7 +1715,15 @@ test('Cobblestone block, classic generator physics, obsidian rule, and stone-sub
     assert.equal(world.getBlockAt(10, 12, 0), 'cobblestone', 'Expected opposing streams colliding to form cobblestone');
     assert.equal(world.getBlockAt(9, 12, 0), 'lava_source');
 
-    // 3. Direct water touching lava_source -> obsidian
+    // 3. Vertical flowing lava landing onto water_source -> cobblestone
+    world.addBlock(16, 11, 0, 'dirt', true, true);
+    world.addBlock(16, 12, 0, 'water_source', true, true);
+    world.addBlock(16, 13, 0, 'lava_4', true, true);
+    world.updateMesh();
+    world.tickLiquids();
+    assert.equal(world.getBlockAt(16, 12, 0), 'cobblestone', 'Expected vertical lava falling on water_source to form cobblestone');
+
+    // 4. Direct water touching lava_source -> obsidian
     world.addBlock(20, 11, 0, 'dirt', true, true);
     world.addBlock(21, 11, 0, 'dirt', true, true);
     world.addBlock(20, 12, 0, 'lava_source', true, true);
@@ -1778,6 +1786,17 @@ test('SkyBlock mode generates L-shaped island, tree, starter chest with Lava+Wat
     assert.equal(world.getBlockAt(SKYBLOCK_TREE_POS.x, SKYBLOCK_TREE_POS.y, SKYBLOCK_TREE_POS.z), 'wood');
     assert.equal(world.getBlockAt(SKYBLOCK_TREE_POS.x, SKYBLOCK_TREE_POS.y + 4, SKYBLOCK_TREE_POS.z), 'leaf');
     assert.equal(world.getBlockAt(SKYBLOCK_CHEST_POS.x, SKYBLOCK_CHEST_POS.y, SKYBLOCK_CHEST_POS.z), 'chest');
+
+    // Placing starter Water & Lava on SkyBlock renders visible liquid meshes immediately
+    assert.equal(world.addBlock(0, 7, 0, 'water'), true);
+    assert.equal(world.addBlock(-1, 7, 1, 'lava'), true);
+    assert.equal(world.getBlockAt(0, 7, 0), 'water_source');
+    assert.equal(world.getBlockAt(-1, 7, 1), 'lava_source');
+    assert.ok(world.instancedMeshMap.get('water').count > 0, 'Expected visible Water mesh instance on SkyBlock');
+    assert.ok(world.instancedMeshMap.get('lava').count > 0, 'Expected visible Lava mesh instance on SkyBlock');
+
+    const { Player } = await import('../src/player/player.js');
+    assert.equal(typeof Player.prototype.resetSkyblockInventory, 'function');
 });
 
 test('Whale Eater character registers as hostile crimson kraken boss with 8 tentacles and combat AI', async () => {

@@ -12,6 +12,7 @@ import {
     canBarrierConnectTo,
     isEntityTouchingWire,
     isBedrockGeneratorReaction,
+    isBreakableBlock,
     stepFlightDoubleTap,
     cycleCameraMode,
     checkGridAABB,
@@ -2297,6 +2298,8 @@ test('Bedrock, Bedrock Generator, Lapis Lazuli blocks, 3rd-person POV, and Flyin
     assert.equal(isBedrockGeneratorReaction('bedrock'), true);
     assert.equal(isBedrockGeneratorReaction('ender'), true);
     assert.equal(isBedrockGeneratorReaction('stone'), false);
+    assert.equal(isBreakableBlock('bedrock'), false);
+    assert.equal(isBreakableBlock('obsidian'), true);
 
     // Double-tap flight toggle & camera mode cycling
     const tap1 = stepFlightDoubleTap(0, 1000, false);

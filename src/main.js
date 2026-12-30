@@ -24,6 +24,7 @@ import {
     SEA_BEACH_START_Z,
     SEA_START_Z,
     isSolidBlock,
+    isBreakableBlock,
     entityOverlapsBlock,
     collectUnsupportedGravityBlocks,
     isRailBlock,
@@ -1926,10 +1927,10 @@ function breakSingleBlockAt(tx, ty, tz, mining, isSplash = false, suppressMeshUp
     if (!blockType) return false;
 
     const baseType = normalizeBlockType(blockType);
-    if (baseType === 'bedrock' && isSurvivalRulesMode()) {
+    if (!isBreakableBlock(baseType)) {
         if (!isSplash) {
             sounds.playClickSound();
-            game.showNotification('Bedrock tidak bisa dihancurkan di mode Survival!');
+            game.showNotification('Bedrock tidak bisa dihancurkan!');
         }
         return false;
     }

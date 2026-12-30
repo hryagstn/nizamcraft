@@ -108,6 +108,10 @@ export function isBedrockGeneratorReaction(belowType) {
     return base === 'bedrock' || base === 'ender';
 }
 
+export function isBreakableBlock(type) {
+    return normalizeBlockType(type) !== 'bedrock';
+}
+
 export function stepFlightDoubleTap(lastTapMs, nowMs, isFlying, windowMs = 340) {
     if (lastTapMs > 0 && (nowMs - lastTapMs) <= windowMs) {
         return { nextFlying: !isFlying, nextLastTapMs: 0, toggled: true };

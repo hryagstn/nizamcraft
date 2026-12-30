@@ -81,7 +81,7 @@
                     <button id="overlay-characters-btn" type="button" class="overlay-btn characters-trigger-btn">
                         <span data-icon="users"></span>
                         <span>Karakter</span>
-                        <span id="overlay-characters-count" class="char-count-pill">0/38</span>
+                        <span id="overlay-characters-count" class="char-count-pill">0/39</span>
                     </button>
                 </div>
             </div>
@@ -163,6 +163,10 @@
         <span><kbd class="key-mini">Tab</kbd> Blok</span>
         <span class="hint-dot">·</span>
         <span><kbd class="key-mini">H</kbd> Bantuan</span>
+        <span class="hint-dot">·</span>
+        <span><kbd class="key-mini">F5</kbd> POV</span>
+        <span class="hint-dot">·</span>
+        <span><kbd class="key-mini">2x Spasi</kbd> Terbang</span>
     </div>
 
     <aside id="guide-panel" class="hud-panel" style="display: none;" aria-label="Panduan Kontrol">
@@ -192,13 +196,29 @@
             <span><kbd class="key-mini">Enter</kbd> / Klik Kanan</span>
         </div>
         <div class="instruction-row">
+            <span>Kamera Orang Ketiga</span>
+            <span><kbd class="key-mini">F5</kbd></span>
+        </div>
+        <div class="instruction-row">
+            <span>Terbang / Mengapung</span>
+            <span><kbd class="key-mini">2x Spasi</kbd> · <kbd class="key-mini">Shift</kbd> Turun</span>
+        </div>
+        <div class="instruction-row">
             <span>Tutup Bantuan</span>
             <span><kbd class="key-mini">H</kbd></span>
         </div>
     </aside>
 
-    <!-- Mobile Top-Right Safe 3-Button Bar -->
+    <!-- Mobile Top-Right Safe Toolbar -->
     <div id="mobile-top-bar" role="toolbar" aria-label="Menu Cepat Mobile">
+        <button id="mobile-pov-btn" type="button" class="mobile-top-btn" aria-label="Ganti Kamera Orang Pertama atau Ketiga">
+            <span data-icon="eye"></span>
+            <span>POV</span>
+        </button>
+        <button id="mobile-fly-btn" type="button" class="mobile-top-btn" aria-label="Nyalakan atau Matikan Mode Terbang">
+            <span data-icon="feather"></span>
+            <span>Terbang</span>
+        </button>
         <button id="mobile-bag-btn" type="button" class="mobile-top-btn" aria-label="Buka Tas dan Zirah">
             <span data-icon="backpack"></span>
             <span>Tas</span>
@@ -252,6 +272,11 @@
         <div id="dimension-badge" style="display: none;">
             <span class="stat-icon" data-icon="flame"></span>
             <span id="dimension-badge-text">Dunia Nether</span>
+        </div>
+
+        <div id="flight-badge" style="display: none;">
+            <span class="stat-icon" data-icon="feather"></span>
+            <span>Terbang</span>
         </div>
     </div>
 
@@ -310,32 +335,34 @@
 
                 <div class="player-and-bag-section">
                     <div class="equipment-section">
-                        <h3 class="panel-subtitle">Status &amp; Zirah</h3>
-                        <div class="player-preview-box">
-                            <div class="player-silhouette" data-icon="user"></div>
-                            <div class="armor-stats">
-                                <div id="stats-hp">HP: 100 / 100</div>
-                                <div id="stats-def">DEF: 0%</div>
-                                <div id="stats-xp">Level XP: 5</div>
+                        <h3 class="panel-subtitle">Zirah &amp; Karakter</h3>
+                        <div class="mc-character-panel">
+                            <div class="armor-slots-container">
+                                <button type="button" class="armor-slot" data-slot="helmet" title="Slot Helm">
+                                    <span class="slot-placeholder" data-icon="helmet"></span>
+                                    <div class="slot-item"></div>
+                                </button>
+                                <button type="button" class="armor-slot" data-slot="chestplate" title="Slot Zirah Dada">
+                                    <span class="slot-placeholder" data-icon="shirt"></span>
+                                    <div class="slot-item"></div>
+                                </button>
+                                <button type="button" class="armor-slot" data-slot="leggings" title="Slot Pelindung Kaki">
+                                    <span class="slot-placeholder" data-icon="shieldHalf"></span>
+                                    <div class="slot-item"></div>
+                                </button>
+                                <button type="button" class="armor-slot" data-slot="boots" title="Slot Sepatu">
+                                    <span class="slot-placeholder" data-icon="footprints"></span>
+                                    <div class="slot-item"></div>
+                                </button>
                             </div>
-                        </div>
-                        <div class="armor-slots-container">
-                            <button type="button" class="armor-slot" data-slot="helmet" title="Slot Helm">
-                                <span class="slot-placeholder" data-icon="helmet"></span>
-                                <div class="slot-item"></div>
-                            </button>
-                            <button type="button" class="armor-slot" data-slot="chestplate" title="Slot Zirah Dada">
-                                <span class="slot-placeholder" data-icon="shirt"></span>
-                                <div class="slot-item"></div>
-                            </button>
-                            <button type="button" class="armor-slot" data-slot="leggings" title="Slot Pelindung Kaki">
-                                <span class="slot-placeholder" data-icon="shieldHalf"></span>
-                                <div class="slot-item"></div>
-                            </button>
-                            <button type="button" class="armor-slot" data-slot="boots" title="Slot Sepatu">
-                                <span class="slot-placeholder" data-icon="footprints"></span>
-                                <div class="slot-item"></div>
-                            </button>
+                            <div class="player-preview-box">
+                                <div class="player-silhouette" data-icon="user"></div>
+                                <div class="armor-stats">
+                                    <div id="stats-hp">HP: 100 / 100</div>
+                                    <div id="stats-def">DEF: 0%</div>
+                                    <div id="stats-xp">Level XP: 5</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -482,6 +509,8 @@
                         <div id="enchant-table-candidates" class="selectable-chip-list"></div>
                     </div>
 
+                    <div id="enchant-altar-stage" class="mc-altar-stage" aria-label="Slot Altar Enchant"></div>
+
                     <div class="infuse-step">
                         <div class="step-label">Tawaran Mantra (Tier I / II / III)</div>
                         <div id="enchant-table-offers" class="enchant-offers-list"></div>
@@ -502,6 +531,8 @@
                         <div id="anvil-sacrifice-list" class="selectable-chip-list"></div>
                     </div>
 
+                    <div id="anvil-forge-stage" class="mc-anvil-stage" aria-label="Slot Tempa Paron"></div>
+
                     <div id="anvil-preview-box" class="anvil-preview-box">Pilih item utama dan item penggabung untuk melihat hasil tempaan serta biaya Level XP.</div>
 
                     <button id="apply-anvil-btn" type="button" class="enchant-btn full-width-btn" disabled>
@@ -520,7 +551,7 @@
                 <div class="modal-title-group">
                     <span class="header-icon" data-icon="users"></span>
                     <h2 id="characters-title">Switch Karakter</h2>
-                    <span id="characters-active-badge" class="station-badge">0 / 38 Aktif</span>
+                    <span id="characters-active-badge" class="station-badge">0 / 39 Aktif</span>
                 </div>
                 <button id="close-characters-btn" type="button" class="close-btn" aria-label="Tutup Pengaturan Karakter">
                     <span data-icon="x"></span>
@@ -574,8 +605,11 @@
         <button id="mobile-btn-primary" type="button" class="mobile-arc-btn primary-arc-btn" aria-label="Gali Blok atau Serang">
             <span id="mobile-icon-primary" data-icon="pickaxe"></span>
         </button>
-        <button id="mobile-btn-jump" type="button" class="mobile-arc-btn jump-arc-btn" aria-label="Lompat">
+        <button id="mobile-btn-jump" type="button" class="mobile-arc-btn jump-arc-btn" aria-label="Lompat atau 2x Ketuk untuk Terbang">
             <span data-icon="chevronUp"></span>
+        </button>
+        <button id="mobile-btn-descend" type="button" class="mobile-arc-btn descend-arc-btn" style="display: none;" aria-label="Turun saat terbang">
+            <span data-icon="chevronDown"></span>
         </button>
     </div>
 

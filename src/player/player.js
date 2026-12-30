@@ -8,7 +8,9 @@ import {
     isSolidBlock,
     TALL_BARRIER_BLOCKS,
     computeArmorReduction,
-    computeThornsDamage
+    computeThornsDamage,
+    stepFlightDoubleTap,
+    cycleCameraMode
 } from '../utils/gameData.js';
 
 const MODAL_IDS = [
@@ -86,13 +88,33 @@ export class Player {
         this.jumpStrength = 6.2;
         this.gravity = -18.0;
 
+        this.isFlying = false;
+        this.flySpeed = 7.8;
+        this.flyVerticalSpeed = 5.6;
+        this._lastSpaceTapMs = 0;
+
+        this.cameraMode = 'first';
+        this.thirdPersonDistance = 3.6;
+        this.avatarGroup = null;
+        this.avatarHead = null;
+        this.avatarLArm = null;
+        this.avatarRArm = null;
+        this.avatarLLeg = null;
+        this.avatarRLeg = null;
+        this.avatarWalkPhase = 0;
+        this.onFlightChange = null;
+        this.onCameraModeChange = null;
+        this._eyePos = new THREE.Vector3();
+        this._lookDir = new THREE.Vector3();
+
         this.keys = {
             forward: false,
             backward: false,
             left: false,
             right: false,
             jump: false,
-            shift: false
+            shift: false,
+            descend: false
         };
 
         this.minHeightLimit = -10;
@@ -208,9 +230,48 @@ export class Player {
         this.position.set(startX, topY + 1.5, startZ);
         this.velocity.set(0, 0, 0);
         this.isGrounded = false;
+        this.setFlying(false, true);
         this.health = 100;
         this.witherTimer = 0;
         this.camera.position.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
+    }
+
+    getEyePosition(out = new THREE.Vector3()) {
+        return out.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
+    }
+
+    setFlying(enabled, silent = false) {
+        const next = Boolean(enabled);
+        if (this.isFlying === next) return;
+        this.isFlying = next;
+        this.velocity.y = 0;
+        this.onFlightChange?.(this.isFlying);
+        if (!silent) {
+            this.showNotification(this.isFlying ? 'Mode Terbang AKTIF (Spasi naik · Shift turun)' : 'Mode Terbang dimatikan.');
+        }
+    }
+
+    toggleFlying() {
+        this.setFlying(!this.isFlying);
+    }
+
+    setCameraMode(mode, silent = false) {
+        const next = mode === 'third' ? 'third' : 'first';
+        this.cameraMode = next;
+        if (this.handContainer) {
+            this.handContainer.visible = next === 'first';
+        }
+        if (this.avatarGroup) {
+            this.avatarGroup.visible = next === 'third';
+        }
+        this.onCameraModeChange?.(this.cameraMode);
+        if (!silent) {
+            this.showNotification(next === 'third' ? 'Kamera: Orang Ketiga (POV 3)' : 'Kamera: Orang Pertama (POV 1)');
+        }
+    }
+
+    toggleCameraMode() {
+        this.setCameraMode(cycleCameraMode(this.cameraMode));
     }
 
     setupInput() {
@@ -235,6 +296,13 @@ export class Player {
                     this.keys.right = true;
                     break;
                 case 'Space':
+                    if (!event.repeat && !this.ridingMinecart) {
+                        const tap = stepFlightDoubleTap(this._lastSpaceTapMs, performance.now(), this.isFlying);
+                        this._lastSpaceTapMs = tap.nextLastTapMs;
+                        if (tap.toggled) {
+                            this.setFlying(tap.nextFlying);
+                        }
+                    }
                     this.keys.jump = true;
                     break;
                 case 'ShiftLeft':
@@ -381,7 +449,10 @@ export class Player {
         let currentSpeed = this.walkSpeed;
         let currentGravity = this.gravity;
 
-        if (inWater) {
+        if (this.isFlying) {
+            currentSpeed = this.flySpeed;
+            currentGravity = 0;
+        } else if (inWater) {
             currentSpeed = 2.2;
             currentGravity = -3.0;
         } else if (inLava) {
@@ -407,16 +478,23 @@ export class Player {
 
         this.velocity.x = moveDirection.x * currentSpeed;
         this.velocity.z = moveDirection.z * currentSpeed;
-        this.velocity.y += currentGravity * dt;
 
-        if (this.keys.jump) {
-            if (inWater) {
-                this.velocity.y = 2.4;
-            } else if (inLava) {
-                this.velocity.y = 1.0;
-            } else if (this.isGrounded) {
-                this.velocity.y = this.jumpStrength;
-                this.isGrounded = false;
+        if (this.isFlying) {
+            const up = this.keys.jump ? this.flyVerticalSpeed : 0;
+            const down = (this.keys.shift || this.keys.descend) ? this.flyVerticalSpeed : 0;
+            this.velocity.y = up - down;
+        } else {
+            this.velocity.y += currentGravity * dt;
+
+            if (this.keys.jump) {
+                if (inWater) {
+                    this.velocity.y = 2.4;
+                } else if (inLava) {
+                    this.velocity.y = 1.0;
+                } else if (this.isGrounded) {
+                    this.velocity.y = this.jumpStrength;
+                    this.isGrounded = false;
+                }
             }
         }
 
@@ -442,10 +520,17 @@ export class Player {
             if (this.velocity.y < 0) {
                 nextPos.y = verticalHit.topY ?? (verticalHit.y + 0.5);
                 this.isGrounded = true;
+                if (this.isFlying) {
+                    this.setFlying(false, true);
+                }
             } else if (this.velocity.y > 0) {
                 nextPos.y = verticalHit.y - 0.5 - this.height;
             }
             this.velocity.y = 0;
+        }
+
+        if (this.isFlying) {
+            nextPos.y = Math.min(nextPos.y, this.world.height + 6);
         }
 
         const halfWidth = this.world.width / 2;
@@ -475,11 +560,45 @@ export class Player {
             this.showNotification('Kamu terjatuh ke Void dan kembali ke titik awal.');
         }
 
-        this.camera.position.set(
-            this.position.x,
-            this.position.y + this.eyeHeight,
-            this.position.z
-        );
+        const eyePos = this.getEyePosition(this._eyePos);
+        this.camera.getWorldDirection(this._lookDir);
+        if (this.cameraMode === 'third') {
+            const backDir = this._lookDir.clone().negate();
+            const camHit = this.world.raycastBlock(eyePos, backDir, this.thirdPersonDistance);
+            const safeDist = camHit ? Math.max(0.75, camHit.distance - 0.35) : this.thirdPersonDistance;
+            this.camera.position.copy(eyePos).addScaledVector(backDir, safeDist);
+            if (!this.world.getBlockAt(Math.round(this.camera.position.x), Math.round(this.camera.position.y + 0.25), Math.round(this.camera.position.z))) {
+                this.camera.position.y += 0.22;
+            }
+        } else {
+            this.camera.position.copy(eyePos);
+        }
+
+        if (this.avatarGroup) {
+            this.avatarGroup.position.copy(this.position);
+            this.avatarGroup.rotation.y = Math.atan2(this._lookDir.x, this._lookDir.z);
+            if (this.avatarHead) {
+                this.avatarHead.rotation.x = -Math.asin(Math.max(-0.95, Math.min(0.95, this._lookDir.y)));
+            }
+            const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+            if (horizSpeed > 0.2) {
+                this.avatarWalkPhase += dt * (this.isFlying ? 4.5 : 8.5);
+            }
+            const swing = horizSpeed > 0.2 ? Math.sin(this.avatarWalkPhase) * (this.isFlying ? 0.22 : 0.6) : 0;
+            if (this.avatarLLeg && this.avatarRLeg) {
+                this.avatarLLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
+                this.avatarRLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
+            }
+            if (this.avatarLArm && this.avatarRArm) {
+                this.avatarLArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
+                if (this.isSwinging) {
+                    const progress = this.swingTimer / this.swingDuration;
+                    this.avatarRArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
+                } else {
+                    this.avatarRArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+                }
+            }
+        }
 
         if (this.drillBitMesh) {
             this.drillBitMesh.rotation.z += dt * (this.isSwinging ? 22.0 : 5.5);
@@ -560,6 +679,7 @@ export class Player {
         const joystickBase = document.getElementById('mobile-joystick-base');
         const joystickHandle = document.getElementById('mobile-joystick-handle');
         const jumpBtn = document.getElementById('mobile-btn-jump');
+        const descendBtn = document.getElementById('mobile-btn-descend');
 
         if (!joystickBase || !joystickHandle || !jumpBtn) return;
 
@@ -575,6 +695,13 @@ export class Player {
         jumpBtn.addEventListener('touchstart', (e) => {
             e.preventDefault();
             jumpBtn.classList.add('active');
+            if (!this.ridingMinecart) {
+                const tap = stepFlightDoubleTap(this._lastSpaceTapMs, performance.now(), this.isFlying);
+                this._lastSpaceTapMs = tap.nextLastTapMs;
+                if (tap.toggled) {
+                    this.setFlying(tap.nextFlying);
+                }
+            }
             this.keys.jump = true;
         });
         jumpBtn.addEventListener('touchend', (e) => {
@@ -587,6 +714,24 @@ export class Player {
             jumpBtn.classList.remove('active');
             this.keys.jump = false;
         });
+
+        if (descendBtn) {
+            descendBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                descendBtn.classList.add('active');
+                this.keys.descend = true;
+            });
+            descendBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                descendBtn.classList.remove('active');
+                this.keys.descend = false;
+            });
+            descendBtn.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                descendBtn.classList.remove('active');
+                this.keys.descend = false;
+            });
+        }
 
         window.addEventListener('touchstart', (e) => {
             if (isAnyOverlayOpen()) return;
@@ -714,7 +859,69 @@ export class Player {
         this.camera.add(this.handContainer);
         scene.add(this.camera);
 
+        this.initAvatar(scene);
         this.updateHeldItem('grass', false);
+    }
+
+    initAvatar(scene) {
+        if (this.avatarGroup) return;
+        const group = new THREE.Group();
+        const skinMat = new THREE.MeshLambertMaterial({ color: 0xb58567 });
+        const hairMat = new THREE.MeshLambertMaterial({ color: 0x432d1c });
+        const faceMat = new THREE.MeshLambertMaterial({ map: textures.playerFace });
+        const shirtMat = new THREE.MeshLambertMaterial({ color: 0x14b8b8 });
+        const pantsMat = new THREE.MeshLambertMaterial({ color: 0x3b2f8c });
+        const shoeMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+
+        const headGrp = new THREE.Group();
+        headGrp.position.set(0, 1.56, 0);
+        const headMats = [skinMat, skinMat, hairMat, skinMat, faceMat, hairMat];
+        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), headMats);
+        headMesh.castShadow = true;
+        headGrp.add(headMesh);
+        group.add(headGrp);
+        this.avatarHead = headGrp;
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.26), shirtMat);
+        torso.position.set(0, 0.98, 0);
+        torso.castShadow = true;
+        group.add(torso);
+
+        const makeArm = (px) => {
+            const armGrp = new THREE.Group();
+            armGrp.position.set(px, 1.28, 0);
+            const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.18), shirtMat);
+            sleeve.position.set(0, -0.17, 0);
+            sleeve.castShadow = true;
+            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.18), skinMat);
+            hand.position.set(0, -0.48, 0);
+            hand.castShadow = true;
+            armGrp.add(sleeve, hand);
+            group.add(armGrp);
+            return armGrp;
+        };
+        this.avatarLArm = makeArm(-0.34);
+        this.avatarRArm = makeArm(0.34);
+
+        const makeLeg = (px) => {
+            const legGrp = new THREE.Group();
+            legGrp.position.set(px, 0.64, 0);
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.50, 0.20), pantsMat);
+            leg.position.set(0, -0.25, 0);
+            leg.castShadow = true;
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.22), shoeMat);
+            shoe.position.set(0, -0.57, 0.01);
+            shoe.castShadow = true;
+            legGrp.add(leg, shoe);
+            group.add(legGrp);
+            return legGrp;
+        };
+        this.avatarLLeg = makeLeg(-0.12);
+        this.avatarRLeg = makeLeg(0.12);
+
+        group.visible = this.cameraMode === 'third';
+        this.avatarGroup = group;
+        scene.add(group);
     }
 
     disposeHeldObject(obj) {
@@ -977,7 +1184,8 @@ export class Player {
                 spawn_enderdragon: { shell: 0x18181b, spot: 0xc026d3 },
                 spawn_sirenhead: { shell: 0x4a2723, spot: 0x111114 },
                 spawn_househead: { shell: 0x4e3522, spot: 0xfde047 },
-                spawn_pikachu: { shell: 0xfacc15, spot: 0xdc2626 }
+                spawn_pikachu: { shell: 0xfacc15, spot: 0xdc2626 },
+                spawn_megatron: { shell: 0x71717a, spot: 0x9333ea }
             };
             const eggColors = SPAWN_EGG_COLORS[type] || { shell: 0xdcdcdc, spot: 0x990000 };
             const eggGroup = new THREE.Group();

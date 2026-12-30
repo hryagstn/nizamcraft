@@ -11,6 +11,9 @@ import {
     TALL_BARRIER_BLOCKS,
     canBarrierConnectTo,
     isEntityTouchingWire,
+    isBedrockGeneratorReaction,
+    stepFlightDoubleTap,
+    cycleCameraMode,
     checkGridAABB,
     rollUndergroundBlock,
     insertItemIntoSlots,
@@ -399,7 +402,7 @@ test('World starts completely flat without trees, invalidates legacy pre-v2 save
     assert.equal(storageMap.has('nizamcraft-player'), false);
 
     // 2. Surface is flat grass land (z < 22), sandy beach (22..24), and deep sea (z >= 25) with zero trees
-    assert.equal(world.blockTypesList.length, 48);
+    assert.equal(world.blockTypesList.length, 51);
     for (let x = -world.width / 2; x < world.width / 2; x++) {
         for (let z = -world.depth / 2; z < world.depth / 2; z++) {
             assert.equal(world.getBlockAt(x, 0, z), 'obsidian');
@@ -1381,12 +1384,12 @@ test('Senapan Nuklir deals massive AoE nuclear damage to hostiles without hurtin
     }
 });
 
-test('Character roster switch helpers default all 38 characters to OFF and filter spawns safely', () => {
-    assert.equal(CHARACTER_ROSTER.length, 38);
+test('Character roster switch helpers default all 39 characters to OFF and filter spawns safely', () => {
+    assert.equal(CHARACTER_ROSTER.length, 39);
     const rosterTypes = CHARACTER_ROSTER.map(c => c.type);
-    assert.equal(new Set(rosterTypes).size, 38, 'Expected 38 unique character types in CHARACTER_ROSTER');
+    assert.equal(new Set(rosterTypes).size, 39, 'Expected 39 unique character types in CHARACTER_ROSTER');
 
-    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'pikachu', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon', 'sirenhead', 'househead']) {
+    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'pikachu', 'megatron', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon', 'sirenhead', 'househead']) {
         assert.ok(rosterTypes.includes(id), `Expected ${id} in CHARACTER_ROSTER`);
     }
 
@@ -1413,7 +1416,7 @@ test('Character roster switch helpers default all 38 characters to OFF and filte
     assert.equal(eligibleBefore.includes('penduduk'), true, 'Non-unique enabled character can still spawn');
 
     const allOn = setAllCharactersEnabled(defaults, true);
-    assert.equal(countEnabledCharacters(allOn), 38);
+    assert.equal(countEnabledCharacters(allOn), 39);
     const allOff = setAllCharactersEnabled(allOn, false);
     assert.equal(countEnabledCharacters(allOff), 0);
 });
@@ -2281,6 +2284,174 @@ test('Pikachu ally, Fence block, and Wire barrier block register, auto-connect, 
     assert.equal(jj.hp, jj.maxHp, 'Expected Thunder Strike AoE never to hurt JJ');
     assert.equal(chicken.hp, chicken.maxHp, 'Expected Thunder Strike AoE never to hurt Chicken');
     assert.equal(playerHits, 0, 'Expected Thunder Strike AoE never to hurt player');
+
+    for (const arr of mockGame.arrows) arr.destroy();
+    for (const m of mockGame.mobs) m.cleanupMesh();
+    for (const p of mockGame.particles) {
+        scene.remove(p.mesh);
+        p.material?.dispose();
+    }
+});
+
+test('Bedrock, Bedrock Generator, Lapis Lazuli blocks, 3rd-person POV, and Flying work cleanly', async () => {
+    assert.equal(isBedrockGeneratorReaction('bedrock'), true);
+    assert.equal(isBedrockGeneratorReaction('ender'), true);
+    assert.equal(isBedrockGeneratorReaction('stone'), false);
+
+    // Double-tap flight toggle & camera mode cycling
+    const tap1 = stepFlightDoubleTap(0, 1000, false);
+    assert.deepEqual(tap1, { nextFlying: false, nextLastTapMs: 1000, toggled: false });
+    const tap2 = stepFlightDoubleTap(1000, 1200, false);
+    assert.deepEqual(tap2, { nextFlying: true, nextLastTapMs: 0, toggled: true });
+    const tapSlow = stepFlightDoubleTap(1000, 1500, true);
+    assert.deepEqual(tapSlow, { nextFlying: true, nextLastTapMs: 1500, toggled: false });
+    assert.equal(cycleCameraMode('first'), 'third');
+    assert.equal(cycleCameraMode('third'), 'first');
+
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const { textures } = await import('../src/utils/textures.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    for (const type of ['bedrock', 'bedrock_generator', 'lapis_ore', 'lapis_block']) {
+        assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
+        assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
+    }
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+    assert.equal(keys.includes('f5'), false, 'Expected F5 key reserved for 3rd-person POV');
+
+    for (const texKey of ['bedrock', 'bedrockGeneratorTop', 'bedrockGeneratorSide', 'lapisOre', 'lapisBlock', 'playerFace']) {
+        assert.ok(textures[texKey], `Expected textures.${texKey}`);
+    }
+
+    // Crafting recipes for Lapis Lazuli Block (2-way) and Bedrock Generator
+    assert.equal(matchCraftingGrid([
+        'lapis', 'lapis', 'lapis',
+        'lapis', 'lapis', 'lapis',
+        'lapis', 'lapis', 'lapis'
+    ], 3)?.recipe.id, 'lapis_block');
+    assert.equal(matchCraftingGrid(['lapis_block', null, null, null], 2)?.recipe.id, 'lapis_from_block');
+    assert.equal(matchCraftingGrid([
+        'obsidian', 'obsidian', 'obsidian',
+        'diamond', 'magma', 'diamond',
+        'obsidian', 'redstone', 'obsidian'
+    ], 3)?.recipe.id, 'bedrock_generator');
+
+    const THREE = await import('three');
+    const { World, BLOCK_TYPES } = await import('../src/world/world.js');
+    const { Player } = await import('../src/player/player.js');
+    assert.ok(BLOCK_TYPES.bedrock && BLOCK_TYPES.bedrock_generator && BLOCK_TYPES.lapis_block);
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    world.generateOneBlockTerrain('grass');
+
+    // Piston cannot push bedrock
+    world.addBlock(0, 7, 0, 'bedrock', true);
+    const pushPlan = planPistonPush(world.boundGetBlockAt, 0, 7, -1, 's');
+    assert.equal(pushPlan.canPush, false);
+    assert.equal(pushPlan.reason, 'immovable');
+
+    // Dedicated Bedrock Generator creates bedrock on tickLiquids() and right-click trigger
+    world.addBlock(3, 7, 3, 'bedrock_generator', true);
+    assert.equal(world.getBlockAt(3, 8, 3), null);
+    world.tickLiquids();
+    assert.equal(world.getBlockAt(3, 8, 3), 'bedrock');
+
+    world.removeBlock(3, 8, 3, true);
+    assert.equal(world.triggerBedrockGeneratorAt(3, 7, 3), true);
+    assert.equal(world.getBlockAt(3, 8, 3), 'bedrock');
+    assert.equal(world.triggerBedrockGeneratorAt(3, 7, 3), false);
+
+    // Liquid Bedrock Generator rule: lava_source + water_ over ender/bedrock produces bedrock
+    world.addBlock(8, 6, 8, 'ender', true);
+    world.addBlock(8, 7, 8, 'lava_source', true);
+    world.addBlock(9, 7, 8, 'water_source', true);
+    world.tickLiquids();
+    assert.equal(world.getBlockAt(8, 7, 8), 'bedrock');
+
+    // Normal lava_source + water_ over stone still produces obsidian
+    world.addBlock(12, 6, 8, 'stone', true);
+    world.addBlock(12, 7, 8, 'lava_source', true);
+    world.addBlock(13, 7, 8, 'water_source', true);
+    world.tickLiquids();
+    assert.equal(world.getBlockAt(12, 7, 8), 'obsidian');
+
+    // Player flying, cameraMode toggle, and getEyePosition contract
+    assert.equal(typeof Player.prototype.toggleFlying, 'function');
+    assert.equal(typeof Player.prototype.toggleCameraMode, 'function');
+    assert.equal(typeof Player.prototype.getEyePosition, 'function');
+    const mockPlayer = Object.create(Player.prototype);
+    mockPlayer.position = new THREE.Vector3(2, 10, -3);
+    mockPlayer.velocity = new THREE.Vector3(0, -5, 0);
+    mockPlayer.eyeHeight = 1.6;
+    mockPlayer.isFlying = false;
+    mockPlayer.cameraMode = 'first';
+    mockPlayer.handContainer = { visible: true };
+    mockPlayer.avatarGroup = { visible: false };
+    mockPlayer.showNotification = () => {};
+    mockPlayer.toggleFlying();
+    assert.equal(mockPlayer.isFlying, true);
+    assert.equal(mockPlayer.velocity.y, 0);
+    mockPlayer.toggleCameraMode();
+    assert.equal(mockPlayer.cameraMode, 'third');
+    assert.equal(mockPlayer.handContainer.visible, false);
+    assert.equal(mockPlayer.avatarGroup.visible, true);
+    const eye = mockPlayer.getEyePosition();
+    assert.equal(eye.x, 2);
+    assert.equal(eye.y, 11.6);
+    assert.equal(eye.z, -3);
+});
+
+test('Megatron hostile boss matches Optimus height, carries Fusion Cannon, and fights Optimus', async () => {
+    assert.equal(HOSTILE_MOBS.has('megatron'), true);
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const { textures } = await import('../src/utils/textures.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    assert.ok(hotbarByType.has('spawn_megatron'));
+    assert.ok(ITEM_CATALOG.spawn_megatron);
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+    for (const texKey of ['megatronChest', 'megatronWaist', 'megatronFace']) {
+        assert.ok(textures[texKey], `Expected textures.${texKey}`);
+    }
+
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Megatron, Optimus, Arrow } = await import('../src/entities/mob.js');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    const mockGame = {
+        player: {
+            position: new THREE.Vector3(40, 7, 40),
+            velocity: new THREE.Vector3(),
+            width: 0.6,
+            height: 1.8,
+            takeDamage() {}
+        },
+        mobs: [],
+        particles: [],
+        arrows: [],
+        showNotification() {},
+        onMobDefeated() {}
+    };
+
+    const optimus = new Optimus(0, 7, 0, scene, world, mockGame);
+    const megatron = new Megatron(0, 7, 10, scene, world, mockGame);
+    mockGame.mobs.push(optimus, megatron);
+
+    assert.equal(megatron.height, optimus.height, 'Expected Megatron height to match Optimus');
+    assert.equal(megatron.width, optimus.width);
+    assert.ok(megatron.fusionCannon);
+
+    megatron.cannonCooldown = 0;
+    for (let i = 0; i < 6; i++) {
+        megatron.update(0.08);
+    }
+    assert.ok(
+        mockGame.arrows.some(a => a instanceof Arrow && a.isFusionBlast),
+        'Expected Megatron to fire Fusion Cannon blast at Optimus'
+    );
 
     for (const arr of mockGame.arrows) arr.destroy();
     for (const m of mockGame.mobs) m.cleanupMesh();

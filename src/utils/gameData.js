@@ -103,6 +103,22 @@ export function canBarrierConnectTo(type) {
     return Boolean(type) && isSolidBlock(type) && normalizeBlockType(type) !== 'piston_head';
 }
 
+export function isBedrockGeneratorReaction(belowType) {
+    const base = normalizeBlockType(belowType);
+    return base === 'bedrock' || base === 'ender';
+}
+
+export function stepFlightDoubleTap(lastTapMs, nowMs, isFlying, windowMs = 340) {
+    if (lastTapMs > 0 && (nowMs - lastTapMs) <= windowMs) {
+        return { nextFlying: !isFlying, nextLastTapMs: 0, toggled: true };
+    }
+    return { nextFlying: isFlying, nextLastTapMs: nowMs, toggled: false };
+}
+
+export function cycleCameraMode(currentMode) {
+    return currentMode === 'third' ? 'first' : 'third';
+}
+
 export function isSolidBlock(type) {
     if (!type) return false;
     return !PASSABLE_BLOCKS.has(normalizeBlockType(type));
@@ -132,7 +148,8 @@ export const HOSTILE_MOBS = new Set([
     'blaze',
     'enderdragon',
     'sirenhead',
-    'househead'
+    'househead',
+    'megatron'
 ]);
 
 /**
@@ -990,6 +1007,7 @@ export const HOTBAR_ITEMS = [
     { type: 'stone', label: 'Stone', key: '3', category: 'nature', nameId: 'Batu' },
     { type: 'cobblestone', label: 'Cobble', key: 'F11', category: 'nature', nameId: 'Cobblestone' },
     { type: 'obsidian', label: 'Obsidian', key: '4', category: 'mineral', nameId: 'Obsidian' },
+    { type: 'bedrock', label: 'Bedrock', key: 'F15', category: 'mineral', nameId: 'Bedrock' },
     { type: 'wood', label: 'Wood', key: '5', category: 'nature', nameId: 'Kayu Gelondongan' },
     { type: 'planks', label: 'Planks', key: '`', category: 'nature', nameId: 'Papan Kayu' },
     { type: 'fence', label: 'Pagar', key: 'Delete', category: 'nature', nameId: 'Blok Pagar' },
@@ -1036,7 +1054,8 @@ export const HOTBAR_ITEMS = [
     { type: 'spawn_sirenhead', label: 'Siren Head', key: '<', category: 'special', nameId: 'Telur Siren Head' },
     { type: 'spawn_househead', label: 'House Head', key: '>', category: 'special', nameId: 'Telur House Head' },
     { type: 'spawn_pikachu', label: 'Pikachu', key: 'F14', category: 'special', nameId: 'Telur Pikachu' },
-    { type: 'netherrack', label: 'Netherrack', key: 'F5', category: 'nature', nameId: 'Netherrack' },
+    { type: 'spawn_megatron', label: 'Megatron', key: 'F19', category: 'special', nameId: 'Telur Megatron' },
+    { type: 'netherrack', label: 'Netherrack', key: 'F17', category: 'nature', nameId: 'Netherrack' },
     { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
     { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },
     { type: 'end_stone', label: 'End Stone', key: 'PageDown', category: 'nature', nameId: 'Batu End' },
@@ -1046,7 +1065,8 @@ export const HOTBAR_ITEMS = [
     { type: 'coal_ore', label: 'Coal Ore', key: 'K', category: 'mineral', nameId: 'Bijih Batu Bara' },
     { type: 'iron_ore', label: 'Iron Ore', key: 'J', category: 'mineral', nameId: 'Bijih Besi' },
     { type: 'gold_ore', label: 'Gold Ore', key: 'N', category: 'mineral', nameId: 'Bijih Emas' },
-    { type: 'lapis_ore', label: 'Lapis Ore', key: '\\', category: 'mineral', nameId: 'Bijih Lapis' },
+    { type: 'lapis_ore', label: 'Lapis Ore', key: '\\', category: 'mineral', nameId: 'Bijih Lapis Lazuli' },
+    { type: 'lapis_block', label: 'Lapis Blk', key: 'F16', category: 'mineral', nameId: 'Blok Lapis Lazuli' },
     { type: 'bookshelf', label: 'Bookshelf', key: '+', category: 'redstone', nameId: 'Rak Buku' },
     { type: 'chest', label: 'Chest', key: 'C', category: 'redstone', nameId: 'Peti Penyimpanan' },
     { type: 'crafting', label: 'Crafting', key: 'V', category: 'redstone', nameId: 'Meja Crafting' },
@@ -1062,7 +1082,8 @@ export const HOTBAR_ITEMS = [
     { type: 'redstone', label: 'Redstone', key: ':', category: 'redstone', nameId: 'Kabel Redstone' },
     { type: 'laser', label: 'Laser', key: '{', category: 'redstone', nameId: 'Blok Laser' },
     { type: 'saw', label: 'Gergaji', key: '}', category: 'redstone', nameId: 'Blok Gergaji' },
-    { type: 'wire', label: 'Kawat', key: 'F13', category: 'redstone', nameId: 'Blok Kawat' }
+    { type: 'wire', label: 'Kawat', key: 'F13', category: 'redstone', nameId: 'Blok Kawat' },
+    { type: 'bedrock_generator', label: 'Bedrock Gen', key: 'F18', category: 'redstone', nameId: 'Bedrock Generator' }
 ];
 
 // ==========================================
@@ -1554,6 +1575,35 @@ export const CRAFTING_RECIPES = [
         pattern: ['III', 'III'],
         key: { I: 'iron_ingot' },
         description: 'Pagar kawat berduri setinggi 1,5 blok yang menyambung otomatis dan melukai siapa pun yang menyentuhnya.'
+    }),
+    defineRecipe({
+        id: 'lapis_block',
+        category: 'block',
+        result: 'lapis_block',
+        resultName: 'Blok Lapis Lazuli',
+        resultCount: 1,
+        pattern: ['LLL', 'LLL', 'LLL'],
+        key: { L: 'lapis' },
+        description: 'Padatkan 9 Lapis Lazuli menjadi 1 Blok Lapis Lazuli biru pekat.'
+    }),
+    defineRecipe({
+        id: 'lapis_from_block',
+        category: 'basic',
+        result: 'lapis',
+        resultName: 'Lapis Lazuli',
+        resultCount: 9,
+        shapeless: ['lapis_block'],
+        description: 'Urai kembali 1 Blok Lapis Lazuli menjadi 9 Lapis Lazuli.'
+    }),
+    defineRecipe({
+        id: 'bedrock_generator',
+        category: 'block',
+        result: 'bedrock_generator',
+        resultName: 'Bedrock Generator',
+        resultCount: 1,
+        pattern: ['OOO', 'DMD', 'ORO'],
+        key: { O: 'obsidian', D: 'diamond', M: 'magma', R: 'redstone' },
+        description: 'Otomatis mencetak blok Bedrock di atasnya secara berkala atau saat diklik kanan.'
     })
 ];
 
@@ -1840,6 +1890,7 @@ const RAIL_ASC_DIRS = {
 
 const PISTON_IMMOVABLE_BASES = new Set([
     'obsidian',
+    'bedrock',
     'chest',
     'enchanting_table',
     'crafting',
@@ -2832,7 +2883,8 @@ export const CHARACTER_ROSTER = [
     { type: 'whaleeater', name: 'Whale Eater', group: 'boss', role: 'Boss', color: '#dc2626', isUnique: true, isFriendly: false },
     { type: 'enderdragon', name: 'Ender Dragon', group: 'boss', role: 'Boss', color: '#c026d3', isUnique: true, isFriendly: false },
     { type: 'sirenhead', name: 'Siren Head', group: 'boss', role: 'Boss', color: '#5c2a24', isUnique: true, isFriendly: false },
-    { type: 'househead', name: 'House Head', group: 'boss', role: 'Boss', color: '#6b4423', isUnique: true, isFriendly: false }
+    { type: 'househead', name: 'House Head', group: 'boss', role: 'Boss', color: '#6b4423', isUnique: true, isFriendly: false },
+    { type: 'megatron', name: 'Megatron', group: 'boss', role: 'Boss', color: '#9333ea', isUnique: true, isFriendly: false }
 ];
 
 export function createDefaultCharacterSettings() {

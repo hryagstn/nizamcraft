@@ -919,6 +919,7 @@ export class Arrow {
         this.isNuclear = !!options.isNuclear;
         this.isFireball = !!options.isFireball;
         this.isDragonFireball = !!options.isDragonFireball;
+        this.isFusionBlast = !!options.isFusionBlast;
         this.blastRadius = options.blastRadius || (this.isDragonFireball ? 3.8 : 5.5);
         this.damage = options.damage || (firedBy === 'player' ? (this.isNuclear ? 140 : 25) : 15);
         this.knockback = options.knockback || (this.isNuclear ? 12.0 : 6.0);
@@ -5606,6 +5607,268 @@ export class Optimus extends AllyHero {
         this.rLeg = makeMechLeg(1);
         this.rLeg.position.set(0.24, 1.12, 0);
         this.mesh.add(this.rLeg);
+    }
+}
+
+// 25b. MEGATRON (Decepticon Boss matching Optimus's height with Black Fusion Cannon)
+export class Megatron extends Mob {
+    constructor(x, y, z, scene, world, game) {
+        super('megatron', x, y, z, scene, world, game);
+        this.hp = 520;
+        this.maxHp = 520;
+        this.width = 1.05;
+        this.height = 2.95;
+        this.speed = 2.35;
+        this.attackCooldown = 0;
+        this.cannonCooldown = 1.4;
+        this.attackAnimTimer = 0;
+        this.walkPhase = 0;
+    }
+
+    initMesh() {
+        const silverMat = createTrackedColorMat(this, 0x9ca3af);
+        const darkSilverMat = createTrackedColorMat(this, 0x6b7280);
+        const blackMat = createTrackedColorMat(this, 0x18181b);
+        const crimsonMat = createTrackedColorMat(this, 0x991b1b);
+        const purpleGlowMat = createTrackedColorMat(this, 0xa855f7, true);
+        const chestMat = createTrackedTexMat(this, textures.megatronChest);
+        const waistMat = createTrackedTexMat(this, textures.megatronWaist);
+        const faceMat = createTrackedTexMat(this, textures.megatronFace);
+
+        // G1 bucket-helmet head with side guards and top ridge
+        const headMats = [darkSilverMat, darkSilverMat, silverMat, darkSilverMat, faceMat, darkSilverMat];
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), headMats);
+        head.position.set(0, 2.52, 0);
+        head.castShadow = true;
+        this.mesh.add(head);
+
+        for (const side of [-1, 1]) {
+            const guard = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.50, 0.56), silverMat);
+            guard.position.set(side * 0.35, 2.48, -0.02);
+            guard.castShadow = true;
+            this.mesh.add(guard);
+        }
+        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.64), darkSilverMat);
+        crest.position.set(0, 2.86, -0.02);
+        this.mesh.add(crest);
+
+        // Silver armored chest with Decepticon crest, ribbed waist & black pelvis belt
+        const torsoMats = [silverMat, silverMat, silverMat, darkSilverMat, chestMat, darkSilverMat];
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.68, 0.54), torsoMats);
+        chest.position.set(0, 1.84, 0);
+        chest.castShadow = true;
+        this.mesh.add(chest);
+
+        for (const side of [-1, 1]) {
+            const shoulderTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.42), crimsonMat);
+            shoulderTrim.position.set(side * 0.52, 1.98, 0);
+            this.mesh.add(shoulderTrim);
+        }
+
+        const backBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), silverMat);
+        backBarrel.position.set(-0.46, 2.46, -0.26);
+        backBarrel.rotation.x = -0.22;
+        backBarrel.castShadow = true;
+        this.mesh.add(backBarrel);
+
+        const waist = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.46), waistMat);
+        waist.position.set(0, 1.32, 0);
+        waist.castShadow = true;
+        this.mesh.add(waist);
+
+        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.20, 0.50), blackMat);
+        pelvis.position.set(0, 1.06, 0);
+        pelvis.castShadow = true;
+        this.mesh.add(pelvis);
+
+        // Broad Mech Arms
+        const makeMechArm = () => {
+            const grp = new THREE.Group();
+            const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.38), silverMat);
+            pauldron.position.set(0, -0.14, 0);
+            pauldron.castShadow = true;
+            grp.add(pauldron);
+
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), crimsonMat);
+            upper.position.set(0, -0.40, 0);
+            grp.add(upper);
+
+            const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.54, 0.32), silverMat);
+            forearm.position.set(0, -0.76, 0);
+            forearm.castShadow = true;
+            grp.add(forearm);
+
+            const fist = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.26), blackMat);
+            fist.position.set(0, -1.12, 0);
+            grp.add(fist);
+            return grp;
+        };
+
+        this.lArm = makeMechArm();
+        this.lArm.position.set(-0.66, 2.12, 0);
+        this.mesh.add(this.lArm);
+
+        this.rArm = makeMechArm();
+        this.rArm.position.set(0.66, 2.12, 0);
+        this.mesh.add(this.rArm);
+
+        // Massive Black Fusion Cannon mounted on right arm
+        const cannon = new THREE.Group();
+        const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 1.35), blackMat);
+        barrel.position.set(0.14, -0.68, 0.38);
+        barrel.castShadow = true;
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.32, 0.42), blackMat);
+        housing.position.set(0.14, -0.68, -0.05);
+        const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.08), purpleGlowMat);
+        muzzle.position.set(0.14, -0.68, 1.08);
+        cannon.add(barrel, housing, muzzle);
+        this.rArm.add(cannon);
+        this.fusionCannon = cannon;
+
+        // Heavy Legs (silver thighs, black greaves with crimson inner vents, wide black feet)
+        const makeMechLeg = (side) => {
+            const grp = new THREE.Group();
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.32), silverMat);
+            thigh.position.set(0, -0.22, 0);
+            thigh.castShadow = true;
+            grp.add(thigh);
+
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.56, 0.42), blackMat);
+            shin.position.set(0, -0.70, 0);
+            shin.castShadow = true;
+            grp.add(shin);
+
+            const vent = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.30), crimsonMat);
+            vent.position.set(-side * 0.21, -0.70, 0.02);
+            grp.add(vent);
+
+            const ankle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.38), silverMat);
+            ankle.position.set(0, -0.98, 0.02);
+            grp.add(ankle);
+
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.52), blackMat);
+            foot.position.set(0, -1.06, 0.06);
+            grp.add(foot);
+            return grp;
+        };
+
+        this.lLeg = makeMechLeg(-1);
+        this.lLeg.position.set(-0.24, 1.12, 0);
+        this.mesh.add(this.lLeg);
+
+        this.rLeg = makeMechLeg(1);
+        this.rLeg.position.set(0.24, 1.12, 0);
+        this.mesh.add(this.rLeg);
+    }
+
+    fireFusionCannon(targetPos) {
+        const forwardX = Math.sin(this.mesh.rotation.y);
+        const forwardZ = Math.cos(this.mesh.rotation.y);
+        const startPos = new THREE.Vector3(
+            this.position.x + forwardX * 1.1,
+            this.position.y + 1.85,
+            this.position.z + forwardZ * 1.1
+        );
+        const blast = new Arrow(startPos, targetPos, this.scene, this.world, this.game, 'mob', {
+            isDragonFireball: true,
+            isFusionBlast: true,
+            damage: 24,
+            speed: 20,
+            blastRadius: 2.6
+        });
+        if (!this.game.arrows) this.game.arrows = [];
+        this.game.arrows.push(blast);
+        sounds.playLaserSound(true);
+    }
+
+    updateAI(dt, isLiquid) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.cannonCooldown > 0) this.cannonCooldown -= dt;
+        if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+
+        // Prioritize Optimus/golems/allies/player within 22 blocks
+        let targetMob = null;
+        let bestDist = 22.0;
+        if (this.game?.mobs) {
+            for (const mob of this.game.mobs) {
+                if (!mob || mob === this || mob.hp <= 0 || mob.type === 'minecart' || HOSTILE_MOBS.has(mob.type)) continue;
+                const isGuardian = mob.type === 'optimus' || mob.type === 'irongolem' || mob.type === 'giantirongolem' || mob.isFriendly;
+                if (!isGuardian) continue;
+                const d = this.position.distanceTo(mob.position);
+                const weight = mob.type === 'optimus' ? d * 0.75 : d;
+                if (d < 22.0 && weight < bestDist) {
+                    bestDist = weight;
+                    targetMob = mob;
+                }
+            }
+        }
+
+        const player = this.game?.player;
+        const playerDist = player ? this.position.distanceTo(player.position) : Infinity;
+        const useMob = targetMob && (!player || targetMob.position.distanceTo(this.position) <= playerDist + 3.0 || targetMob.type === 'optimus');
+        const targetPos = useMob ? targetMob.position : (playerDist < 22.0 ? player.position : null);
+        const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
+
+        if (targetPos) {
+            const dist = this.position.distanceTo(targetPos);
+            const angle = Math.atan2(targetPos.x - this.position.x, targetPos.z - this.position.z);
+            this.mesh.rotation.y = angle;
+
+            if (dist > 2.1) {
+                this.velocity.x = Math.sin(angle) * currentSpeed;
+                this.velocity.z = Math.cos(angle) * currentSpeed;
+            } else {
+                this.velocity.x *= 0.4;
+                this.velocity.z *= 0.4;
+            }
+
+            if (dist >= 4.5 && dist <= 20.0 && this.cannonCooldown <= 0) {
+                const aim = targetPos.clone();
+                aim.y += (useMob ? (targetMob.height || 1.8) : (player.height || 1.8)) * 0.55;
+                this.fireFusionCannon(aim);
+                this.cannonCooldown = 2.6;
+                this.attackAnimTimer = 0.4;
+            }
+
+            if (dist < 2.6 && this.attackCooldown <= 0) {
+                this.attackCooldown = 1.1;
+                this.attackAnimTimer = 0.35;
+                if (useMob) {
+                    targetMob.takeDamage(42);
+                    const pushDir = targetMob.position.clone().sub(this.position).setY(0.25).normalize();
+                    targetMob.velocity.addScaledVector(pushDir, 5.5);
+                } else if (player) {
+                    player.takeDamage(26, 'mob', this);
+                    const pushDir = player.position.clone().sub(this.position).setY(0.25).normalize();
+                    player.velocity.addScaledVector(pushDir, 6.0);
+                }
+                sounds.playClickSound();
+            }
+        } else {
+            this.wanderTimer -= dt;
+            if (this.wanderTimer <= 0) {
+                this.wanderTimer = 2.5 + Math.random() * 3.0;
+                this.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            this.velocity.x = Math.sin(this.wanderAngle) * (currentSpeed * 0.4);
+            this.velocity.z = Math.cos(this.wanderAngle) * (currentSpeed * 0.4);
+            this.mesh.rotation.y = this.wanderAngle;
+        }
+
+        const speedMag = Math.hypot(this.velocity.x, this.velocity.z);
+        this.walkPhase += dt * (3.2 + speedMag * 2.2);
+        const legSwing = speedMag > 0.15 ? Math.sin(this.walkPhase) * 0.45 : 0;
+        if (this.lLeg && this.rLeg) {
+            this.lLeg.rotation.x = legSwing;
+            this.rLeg.rotation.x = -legSwing;
+        }
+        if (this.lArm) this.lArm.rotation.x = -legSwing * 0.6;
+        if (this.rArm) {
+            this.rArm.rotation.x = (this.attackAnimTimer > 0 || (targetPos && this.position.distanceTo(targetPos) >= 4.5))
+                ? -1.25
+                : legSwing * 0.45;
+        }
+        if (isLiquid && Math.random() < 0.06) this.velocity.y = 4.0;
     }
 }
 

@@ -1189,29 +1189,40 @@ textures.bookshelfSide = createPixelTexture((ctx) => {
     });
 });
 
-// 44. Lapis Lazuli Ore
+// 44. Lapis Lazuli Ore (deterministic classic Minecraft sapphire veins)
 textures.lapisOre = createPixelTexture((ctx) => {
-    ctx.fillStyle = '#8a8a8a';
-    ctx.fillRect(0, 0, 16, 16);
-    for (let x = 0; x < 16; x++) {
-        for (let y = 0; y < 16; y++) {
-            const rand = Math.random();
-            if (rand < 0.15) {
-                ctx.fillStyle = '#6e6e6e';
-                ctx.fillRect(x, y, 1, 1);
-            } else if (rand < 0.25) {
-                ctx.fillStyle = '#a6a6a6';
-                ctx.fillRect(x, y, 1, 1);
-            }
+    const stone = ['#5a5a5a', '#6e6e6e', '#808080', '#949494'];
+    const lapis = ['#102b7a', '#1b44b3', '#2c63e0', '#5c8dff'];
+    const rows = [
+        '2122321221223121',
+        '12L1221012122122',
+        '2LL2M212B221L212',
+        '1212212BBH21LL21',
+        '21221012BM121212',
+        '101M212122122101',
+        '21BBL21221M2B221',
+        '122BH21012BBH212',
+        '21212212212B2121',
+        '121221LL21212212',
+        '221012BM22121012',
+        '122122121M22L221',
+        '212BB2122BBL2122',
+        '121BH21012BH2121',
+        '2121221212122122',
+        '1221012212212212'
+    ];
+    for (let y = 0; y < 16; y++) {
+        const row = rows[y];
+        for (let x = 0; x < 16; x++) {
+            const ch = row[x];
+            if (ch === 'L') ctx.fillStyle = lapis[0];
+            else if (ch === 'B') ctx.fillStyle = lapis[1];
+            else if (ch === 'M') ctx.fillStyle = lapis[2];
+            else if (ch === 'H') ctx.fillStyle = lapis[3];
+            else ctx.fillStyle = stone[Number(ch)] || '#7c7c7c';
+            ctx.fillRect(x, y, 1, 1);
         }
     }
-    const spots = [[2, 3], [5, 2], [9, 4], [12, 3], [3, 8], [7, 7], [11, 9], [4, 12], [9, 12], [13, 12]];
-    spots.forEach(([lx, ly], idx) => {
-        ctx.fillStyle = idx % 2 === 0 ? '#1d4ed8' : '#2563eb';
-        ctx.fillRect(lx, ly, 2, 2);
-        ctx.fillStyle = '#60a5fa';
-        ctx.fillRect(lx, ly, 1, 1);
-    });
 });
 
 // 45. Redstone Wire (Off & On)
@@ -2586,12 +2597,236 @@ textures.pikachuTop = createPixelTexture((ctx) => {
     ctx.fillRect(0, 6, 16, 3);
 });
 
+// 81. Bedrock, Bedrock Generator, Lapis Lazuli Block & Third-Person Player Face
+textures.bedrock = createPixelTexture((ctx) => {
+    const palette = ['#161616', '#303030', '#525252', '#787878', '#a0a0a0'];
+    const rows = [
+        '1320124321023410',
+        '0112343210123321',
+        '2301210123432102',
+        '3410102314320123',
+        '2102341201213410',
+        '0233210134102321',
+        '1012012321021234',
+        '2341231012343102',
+        '3210142301210231',
+        '0123210123432100',
+        '1301023412013421',
+        '2412310231022130',
+        '0134201324101234',
+        '1201342101234102',
+        '3012103423102310',
+        '2130210132014201'
+    ];
+    for (let y = 0; y < 16; y++) {
+        const row = rows[y];
+        for (let x = 0; x < 16; x++) {
+            ctx.fillStyle = palette[Number(row[x])] || '#525252';
+            ctx.fillRect(x, y, 1, 1);
+        }
+    }
+});
+
+textures.lapisBlock = createPixelTexture((ctx) => {
+    const palette = ['#122b66', '#193c8f', '#2452bd', '#346be0', '#4b83f2'];
+    const rows = [
+        '1121121221211211',
+        '1223221122321121',
+        '2232122321222321',
+        '1121123421122211',
+        '1212212212213422',
+        '2232121121222311',
+        '1243212232121221',
+        '1122122342112212',
+        '2121221221223211',
+        '1223212112342122',
+        '1122122321221221',
+        '2211213422122321',
+        '1223212212212211',
+        '1122121223211221',
+        '1211222122122111',
+        '1121121121121121'
+    ];
+    for (let y = 0; y < 16; y++) {
+        const row = rows[y];
+        for (let x = 0; x < 16; x++) {
+            ctx.fillStyle = palette[Number(row[x])] || '#2452bd';
+            ctx.fillRect(x, y, 1, 1);
+        }
+    }
+    ctx.strokeStyle = '#15337a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, 15, 15);
+});
+
+textures.bedrockGeneratorTop = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#303030';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#161616';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 14, 16, 2);
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    ctx.fillStyle = '#787878';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillStyle = '#1f1638';
+    ctx.fillRect(3, 3, 10, 10);
+    ctx.fillStyle = '#7c3aed';
+    ctx.fillRect(4, 4, 8, 8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(6, 6, 4, 4);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(7, 7, 2, 2);
+    // Corner rivets
+    ctx.fillStyle = '#a0a0a0';
+    for (const [rx, ry] of [[1, 1], [14, 1], [1, 14], [14, 14]]) {
+        ctx.fillRect(rx, ry, 1, 1);
+    }
+});
+
+textures.bedrockGeneratorSide = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#303030';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#161616';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 14, 16, 2);
+    ctx.fillStyle = '#525252';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillStyle = '#787878';
+    ctx.fillRect(2, 2, 12, 1);
+    ctx.fillRect(2, 13, 12, 1);
+    // Left lava conduit
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(2, 4, 4, 8);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(3, 5, 2, 6);
+    // Right water conduit
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(10, 4, 4, 8);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(11, 5, 2, 6);
+    // Center violet forge core
+    ctx.fillStyle = '#1f1638';
+    ctx.fillRect(6, 4, 4, 8);
+    ctx.fillStyle = '#7c3aed';
+    ctx.fillRect(7, 5, 2, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(7, 7, 2, 2);
+});
+
+textures.playerFace = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#b58567';
+    ctx.fillRect(0, 0, 16, 16);
+    // Dark brown hair bangs
+    ctx.fillStyle = '#432d1c';
+    ctx.fillRect(0, 0, 16, 4);
+    ctx.fillRect(0, 4, 2, 2);
+    ctx.fillRect(14, 4, 2, 2);
+    // White sclera + indigo eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(2, 8, 2, 2);
+    ctx.fillRect(12, 8, 2, 2);
+    ctx.fillStyle = '#4338ca';
+    ctx.fillRect(4, 8, 2, 2);
+    ctx.fillRect(10, 8, 2, 2);
+    // Nose & beard
+    ctx.fillStyle = '#8f5d42';
+    ctx.fillRect(6, 10, 4, 2);
+    ctx.fillStyle = '#432d1c';
+    ctx.fillRect(4, 12, 8, 4);
+    ctx.fillStyle = '#9c684b';
+    ctx.fillRect(6, 12, 4, 2);
+});
+
+// 82. Megatron G1 Armor (Chest Crest, Ribbed Waist, and Helmet Face)
+textures.megatronChest = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#9ca3af';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#b4bcc7';
+    ctx.fillRect(1, 1, 14, 2);
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    // Iconic purple Decepticon crest centered on chest
+    ctx.fillStyle = '#7e22ce';
+    ctx.fillRect(4, 3, 2, 2);
+    ctx.fillRect(10, 3, 2, 2);
+    ctx.fillRect(7, 3, 2, 2);
+    ctx.fillStyle = '#9333ea';
+    ctx.fillRect(4, 5, 8, 2);
+    ctx.fillRect(5, 7, 6, 3);
+    ctx.fillRect(6, 10, 4, 2);
+    ctx.fillRect(7, 12, 2, 1);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(5, 6, 2, 1);
+    ctx.fillRect(9, 6, 2, 1);
+    ctx.fillRect(7, 8, 2, 2);
+    // Dark inner eye cutouts on emblem
+    ctx.fillStyle = '#3b0764';
+    ctx.fillRect(6, 7, 1, 1);
+    ctx.fillRect(9, 7, 1, 1);
+});
+
+textures.megatronWaist = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(0, 0, 16, 16);
+    // Crimson inner-side armor accents
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    // Ribbed mechanical horizontal grill bars
+    for (const y of [2, 6, 10]) {
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(2, y, 12, 2);
+        ctx.fillStyle = '#71717a';
+        ctx.fillRect(3, y - 1, 10, 1);
+    }
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(2, 13, 12, 3);
+    // Small glowing cyan energy core dot
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(7, 11, 2, 2);
+});
+
+textures.megatronFace = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#9ca3af';
+    ctx.fillRect(0, 0, 16, 16);
+    // G1 helmet brow & dark side seams
+    ctx.fillStyle = '#6b7280';
+    ctx.fillRect(0, 0, 16, 4);
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.fillRect(4, 1, 8, 2);
+    // Shadow visor recess & fierce red eyes
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(3, 5, 10, 3);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(3, 6, 3, 2);
+    ctx.fillRect(10, 6, 3, 2);
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(4, 6, 1, 1);
+    ctx.fillRect(11, 6, 1, 1);
+    // Nose ridge & stern mouth slit
+    ctx.fillStyle = '#6b7280';
+    ctx.fillRect(7, 7, 2, 3);
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(5, 12, 6, 1);
+    ctx.fillStyle = '#52525b';
+    ctx.fillRect(6, 14, 4, 1);
+});
+
 const BLOCK_TEXTURE_KEY = {
     grass: 'grassSide',
     dirt: 'dirt',
     stone: 'stone',
     cobblestone: 'cobblestone',
     obsidian: 'obsidian',
+    bedrock: 'bedrock',
+    bedrock_generator: 'bedrockGeneratorTop',
+    lapis_block: 'lapisBlock',
     end_portal_frame: 'endPortalFrameTop',
     eye_of_ender: 'eyeOfEnder',
     end_portal: 'endPortal',

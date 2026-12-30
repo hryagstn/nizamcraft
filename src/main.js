@@ -10,7 +10,7 @@ import {
     JJ, Mikey, BananaKid, Carrie, Buu, Cookie, Penduduk,
     RedSun, LunarMoon, CursedThomas,
     Steve, Alex, Sandworm, Optimus, Bloop, WhaleEater,
-    Enderman, Blaze, EnderDragon, SirenHead, HouseHead, Pikachu
+    Enderman, Blaze, EnderDragon, SirenHead, HouseHead, Pikachu, Megatron
 } from './entities/mob.js';
 import { PrimedTNT } from './entities/tnt.js';
 import { FallingBlock } from './entities/fallingBlock.js';
@@ -137,7 +137,8 @@ const game = {
             whaleeater: { xp: 68, apex: true, bonusItem: 'emerald', bonusCount: 4 },
             enderdragon: { xp: 100, apex: true, bonusItem: 'ender', bonusCount: 4 },
             sirenhead: { xp: 72, apex: true, bonusItem: 'iron_ingot', bonusCount: 5 },
-            househead: { xp: 80, apex: true, bonusItem: 'wood', bonusCount: 12 }
+            househead: { xp: 80, apex: true, bonusItem: 'wood', bonusCount: 12 },
+            megatron: { xp: 75, apex: true, bonusItem: 'iron_ingot', bonusCount: 6 }
         };
         const reward = bossRewards[mobType];
         if (reward) {
@@ -1697,6 +1698,8 @@ function plantSeed() {
     return true;
 }
 
+const eyeOriginVec = new THREE.Vector3();
+
 function updateTargeting() {
     if ((!player.controls.isLocked && !player.isTouch) || isAnyOverlayOpen()) {
         world.setHighlightPosition(null);
@@ -1705,7 +1708,9 @@ function updateTargeting() {
         return null;
     }
 
-    raycaster.setFromCamera(screenCenter, camera);
+    player.getEyePosition(eyeOriginVec);
+    camera.getWorldDirection(lookDirVec);
+    raycaster.set(eyeOriginVec, lookDirVec);
 
     const mobMeshes = game.mobs
         .filter(mob => mob !== player.ridingMinecart)
@@ -1713,8 +1718,7 @@ function updateTargeting() {
     const mobIntersects = mobMeshes.length > 0 ? raycaster.intersectObjects(mobMeshes, true) : [];
     const closestMob = mobIntersects.length > 0 ? mobIntersects[0] : null;
 
-    camera.getWorldDirection(lookDirVec);
-    const blockHit = world.raycastBlock(camera.position, lookDirVec, 6.0);
+    const blockHit = world.raycastBlock(eyeOriginVec, lookDirVec, 6.0);
 
     if (closestMob && closestMob.distance < 6.0) {
         let targetedMob = null;
@@ -1849,7 +1853,7 @@ function shootPlayerArrow() {
         game.showNotification('Rakit Senapan Nuklir di Meja Crafting terlebih dahulu.');
         return;
     }
-    const startPos = camera.position.clone();
+    const startPos = player.getEyePosition(new THREE.Vector3());
     const targetDir = new THREE.Vector3();
     camera.getWorldDirection(targetDir);
     startPos.addScaledVector(targetDir, 0.5);
@@ -1922,8 +1926,15 @@ function breakSingleBlockAt(tx, ty, tz, mining, isSplash = false, suppressMeshUp
     if (!blockType) return false;
 
     const baseType = normalizeBlockType(blockType);
+    if (baseType === 'bedrock' && isSurvivalRulesMode()) {
+        if (!isSplash) {
+            sounds.playClickSound();
+            game.showNotification('Bedrock tidak bisa dihancurkan di mode Survival!');
+        }
+        return false;
+    }
     if (isSplash) {
-        if (ty <= 0 || baseType === 'water' || baseType === 'lava' || baseType === 'piston_head' || baseType === 'nether_portal' || baseType === 'end_portal') {
+        if (ty <= 0 || baseType === 'bedrock' || baseType === 'water' || baseType === 'lava' || baseType === 'piston_head' || baseType === 'nether_portal' || baseType === 'end_portal') {
             return false;
         }
     }
@@ -2168,6 +2179,7 @@ const SPAWN_EGG_DEFS = {
     spawn_sirenhead: { mobType: 'sirenhead', cls: SirenHead, yOffset: 0.5, roar: 'sky', color: 0x5c2a24, message: 'Siren Head muncul!' },
     spawn_househead: { mobType: 'househead', cls: HouseHead, yOffset: 0.5, roar: 'train', color: 0x78350f, message: 'House Head merayap muncul!' },
     spawn_pikachu: { mobType: 'pikachu', cls: Pikachu, yOffset: 0.5, roar: null, color: 0xfacc15, message: 'Pikachu (Teman) dipanggil!' },
+    spawn_megatron: { mobType: 'megatron', cls: Megatron, yOffset: 0.5, roar: 'train', color: 0x9333ea, message: 'Megatron (Decepticon Boss) muncul!' },
     spawn_redsun: { mobType: 'redsun', cls: RedSun, skyMinY: 12.0, roar: 'celestial', color: 0xff2a6d, message: 'Red Sun muncul di langit!' },
     spawn_lunarmoon: { mobType: 'lunarmoon', cls: LunarMoon, skyMinY: 12.0, roar: 'celestial', color: 0xef4444, message: 'Lunar Moon muncul di langit!' },
     spawn_cursedthomas: { mobType: 'cursedthomas', cls: CursedThomas, yOffset: 0.5, roar: 'train', color: 0x0ea5e9, message: 'Cursed Thomas dipanggil!' }
@@ -2232,6 +2244,16 @@ function tryInteractWithMechanismBlock(targetedBase, targetPos) {
     }
     if (targetedBase === 'end_portal') {
         travelToDimension(currentDimension === 'end' ? 'overworld' : 'end');
+        return true;
+    }
+    if (targetedBase === 'bedrock_generator') {
+        if (world.triggerBedrockGeneratorAt(targetPos.x, targetPos.y, targetPos.z)) {
+            sounds.playPlaceSound();
+            game.showNotification('Bedrock Generator menghasilkan Bedrock!');
+        } else {
+            sounds.playClickSound();
+            game.showNotification('Kosongkan ruang di atas Bedrock Generator.');
+        }
         return true;
     }
     return false;
@@ -2696,6 +2718,12 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
+    if (e.key === 'F5') {
+        e.preventDefault();
+        player.toggleCameraMode();
+        return;
+    }
+
     if (DIRECT_BLOCK_KEY_MAP[e.key]) {
         if (!isSurvivalRulesMode()) {
             pickBlockIntoLoadout(DIRECT_BLOCK_KEY_MAP[e.key]);
@@ -2721,6 +2749,23 @@ window.addEventListener('wheel', (e) => {
 }, { passive: true });
 
 // Mobile Top Bar & Contextual 4-Button Arc Listeners
+const flightBadgeEl = document.getElementById('flight-badge');
+const mobilePovBtn = document.getElementById('mobile-pov-btn');
+const mobileFlyBtn = document.getElementById('mobile-fly-btn');
+const mobileDescendBtn = document.getElementById('mobile-btn-descend');
+
+player.onFlightChange = (flying) => {
+    if (flightBadgeEl) flightBadgeEl.style.display = flying ? 'inline-flex' : 'none';
+    if (mobileFlyBtn) mobileFlyBtn.classList.toggle('is-active', flying);
+    if (mobileDescendBtn) mobileDescendBtn.style.display = flying ? 'flex' : 'none';
+};
+
+player.onCameraModeChange = (mode) => {
+    if (mobilePovBtn) mobilePovBtn.classList.toggle('is-active', mode === 'third');
+};
+
+mobilePovBtn?.addEventListener('click', () => player.toggleCameraMode());
+mobileFlyBtn?.addEventListener('click', () => player.toggleFlying());
 document.getElementById('mobile-bag-btn')?.addEventListener('click', toggleInventory);
 document.getElementById('mobile-workbench-btn')?.addEventListener('click', toggleWorkbenchModal);
 document.getElementById('mobile-pause-btn')?.addEventListener('click', exitGame);
@@ -2798,7 +2843,8 @@ const LAND_MOB_CLASSES = {
     steve: Steve,
     alex: Alex,
     optimus: Optimus,
-    pikachu: Pikachu
+    pikachu: Pikachu,
+    megatron: Megatron
 };
 
 const NEAR_SPAWN_FRIENDLIES = new Set([
@@ -2891,7 +2937,7 @@ function spawnMob(type) {
             z = minBeachZ + Math.floor(Math.random() * Math.max(1, maxBeachZ - minBeachZ + 1));
             if (Math.hypot(x, z) >= 16) break;
         }
-    } else if (type === 'traineater' || type === 'charles' || type === 'cursedthomas' || type === 'sandworm' || type === 'sirenhead' || type === 'househead') {
+    } else if (type === 'traineater' || type === 'charles' || type === 'cursedthomas' || type === 'sandworm' || type === 'sirenhead' || type === 'househead' || type === 'megatron') {
         const minClear = type === 'traineater' ? 16 : 20;
         for (let attempt = 0; attempt < 12 && Math.hypot(x, z) < minClear; attempt++) {
             x = Math.floor((Math.random() - 0.5) * (world.width - 12));
@@ -3438,11 +3484,11 @@ function renderCraftingMenu() {
             availableTypes.forEach(matType => {
                 const chip = document.createElement('button');
                 chip.type = 'button';
-                chip.className = 'palette-chip' + (selectedCraftMaterial === matType ? ' selected' : '');
+                chip.className = 'palette-chip mc-slot-chip' + (selectedCraftMaterial === matType ? ' selected' : '');
+                chip.title = `${getItemName(matType)} (${bagCounts[matType]})`;
                 chip.innerHTML = `
-                    ${getItemVisualHTML(matType, 16)}
-                    <span>${getItemName(matType)}</span>
-                    <strong>${bagCounts[matType]}</strong>
+                    <div class="item-visual">${getItemVisualHTML(matType, 24)}</div>
+                    <span class="item-count">${bagCounts[matType]}</span>
                 `;
                 chip.addEventListener('click', () => {
                     selectedCraftMaterial = matType;
@@ -3790,6 +3836,23 @@ function renderEnchantMenu() {
         }
     }
 
+    const altarStageEl = document.getElementById('enchant-altar-stage');
+    if (altarStageEl) {
+        const chosenForStage = getSlotRefItem(selectedTableCandidateRef);
+        const lapisCount = counts.lapis || 0;
+        altarStageEl.innerHTML = `
+            <div class="mc-altar-book" title="Altar Enchant">${svgIcon('bookOpen', 26, '#f5d0fe')}</div>
+            <div class="mc-stage-slot ${chosenForStage ? 'has-item' : ''}" title="${chosenForStage ? getItemName(chosenForStage.type) : 'Item Polos / Buku'}">
+                ${chosenForStage ? `<div class="item-visual">${getItemVisualHTML(chosenForStage.type, 26)}</div>` : svgIcon('sword', 18, '#555555')}
+            </div>
+            <span class="mc-stage-op">+</span>
+            <div class="mc-stage-slot ${lapisCount > 0 ? 'has-item' : ''}" title="Lapis Lazuli (${lapisCount})">
+                <div class="item-visual">${getItemVisualHTML('lapis', 24)}</div>
+                <span class="item-count">${lapisCount}</span>
+            </div>
+        `;
+    }
+
     const offersEl = document.getElementById('enchant-table-offers');
     if (offersEl) {
         offersEl.innerHTML = '';
@@ -3803,7 +3866,8 @@ function renderEnchantMenu() {
             if (!tableRes.eligible) {
                 offersEl.innerHTML = `<div class="empty-state-box">${tableRes.reason}</div>`;
             } else {
-                tableRes.offers.forEach(offer => {
+                const RUNE_STRINGS = ['ᔑ ʖ ᓵ ↸ ᒷ ⎓', '⊣ ⍑ ╎ ⋮ ꖌ ꖎ', 'ᒲ リ 𝙹 !¡ ᑑ ∷'];
+                tableRes.offers.forEach((offer, idx) => {
                     const hasXp = player.xpLevel >= offer.reqLevel;
                     const hasLapis = (counts.lapis || 0) >= offer.lapisCost;
                     const canBuy = hasXp && hasLapis;
@@ -3817,6 +3881,7 @@ function renderEnchantMenu() {
                         <div class="offer-left">
                             <span class="offer-tier-badge">${ROMAN_NUMERALS[offer.tier]}</span>
                             <div>
+                                <div class="offer-runes">${RUNE_STRINGS[idx % RUNE_STRINGS.length]}</div>
                                 <div class="offer-clue-text">${clueText}</div>
                                 <div class="offer-sub-text">Biaya: ${offer.lapisCost} Lapis dan ${offer.levelCost} Level XP</div>
                             </div>
@@ -3923,9 +3988,27 @@ function renderEnchantMenu() {
     const previewBox = document.getElementById('anvil-preview-box');
     const applyBtn = document.getElementById('apply-anvil-btn');
     const applyText = document.getElementById('apply-anvil-btn-text');
+    const anvilStageEl = document.getElementById('anvil-forge-stage');
 
     const tItem = getSlotRefItem(anvilTargetRef);
     const sItem = getSlotRefItem(anvilSacrificeRef);
+    const forgeRes = (tItem && sItem) ? combineAnvilItems(tItem, sItem) : null;
+
+    if (anvilStageEl) {
+        anvilStageEl.innerHTML = `
+            <div class="mc-stage-slot ${tItem ? 'has-item' : ''}" title="${tItem ? getItemName(tItem.type) : 'Item Utama'}">
+                ${tItem ? `<div class="item-visual">${getItemVisualHTML(tItem.type, 26)}</div>` : svgIcon('sword', 18, '#555555')}
+            </div>
+            <span class="mc-stage-op">+</span>
+            <div class="mc-stage-slot ${sItem ? 'has-item' : ''}" title="${sItem ? getItemName(sItem.type) : 'Item Penggabung'}">
+                ${sItem ? `<div class="item-visual">${getItemVisualHTML(sItem.type, 26)}</div>` : svgIcon('bookMarked', 18, '#555555')}
+            </div>
+            <span class="mc-stage-op">${svgIcon('arrowRight', 18, '#2b2b2b')}</span>
+            <div class="mc-stage-slot result ${forgeRes?.ok ? 'ready' : ''}" title="${forgeRes?.ok ? getItemName(forgeRes.resultItem.type) : 'Hasil Tempaan'}">
+                ${forgeRes?.ok ? `<div class="item-visual">${getItemVisualHTML(forgeRes.resultItem.type, 26)}</div>` : ''}
+            </div>
+        `;
+    }
 
     if (previewBox && applyBtn && applyText) {
         if (!tItem || !sItem) {
@@ -3934,7 +4017,7 @@ function renderEnchantMenu() {
             applyBtn.disabled = true;
             applyText.textContent = 'Pilih Dua Item di Paron';
         } else {
-            const res = combineAnvilItems(tItem, sItem);
+            const res = forgeRes;
             if (!res.ok) {
                 previewBox.className = 'anvil-preview-box error';
                 previewBox.textContent = res.reason;

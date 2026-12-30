@@ -8,6 +8,7 @@ import {
     rollUndergroundBlock,
     isSolidBlock,
     canBarrierConnectTo,
+    isBedrockGeneratorReaction,
     LASER_DIRECTION_VECTORS,
     SEA_BEACH_START_Z,
     SEA_START_Z,
@@ -115,7 +116,10 @@ export const BLOCK_TYPES = {
     end_portal: { id: 46, name: 'End Portal', color: 0x050b14 },
     end_stone: { id: 47, name: 'End Stone', color: 0xdfd89e },
     fence: { id: 48, name: 'Fence', color: 0xb07d56 },
-    wire: { id: 49, name: 'Wire', color: 0x94a3b8 }
+    wire: { id: 49, name: 'Wire', color: 0x94a3b8 },
+    bedrock: { id: 50, name: 'Bedrock', color: 0x3b3b3b },
+    bedrock_generator: { id: 51, name: 'Bedrock Generator', color: 0x4c1d95 },
+    lapis_block: { id: 52, name: 'Lapis Lazuli Block', color: 0x1d46a8 }
 };
 
 const TRANSPARENT_BASE_TYPES = new Set([
@@ -155,10 +159,10 @@ export class World {
         this.auxMeshMap = new Map();
         this.loadedFromSave = false;
         this.blockTypesList = [
-            'grass', 'dirt', 'stone', 'cobblestone', 'obsidian', 'wood', 'planks', 'leaf', 'brick',
+            'grass', 'dirt', 'stone', 'cobblestone', 'obsidian', 'bedrock', 'bedrock_generator', 'wood', 'planks', 'leaf', 'brick',
             'emerald', 'diamond', 'ender', 'tnt', 'water', 'lava', 'quartz',
             'sand', 'farmland', 'lucky', 'magma', 'crop', 'coal_ore',
-            'iron_ore', 'gold_ore', 'lapis_ore', 'bookshelf', 'chest', 'crafting',
+            'iron_ore', 'gold_ore', 'lapis_ore', 'lapis_block', 'bookshelf', 'chest', 'crafting',
             'enchanting_table', 'piston', 'rail', 'powered_rail', 'redstone',
             'laser', 'saw', 'fence', 'wire', 'pressure_plate', 'button', 'lever', 'dispenser',
             'end_portal_frame', 'end_portal', 'end_stone', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
@@ -201,6 +205,13 @@ export class World {
         const stoneMat = new THREE.MeshLambertMaterial({ map: textures.stone });
         const cobblestoneMat = new THREE.MeshLambertMaterial({ map: textures.cobblestone });
         const obsidianMat = new THREE.MeshLambertMaterial({ map: textures.obsidian });
+        const bedrockMat = new THREE.MeshLambertMaterial({ map: textures.bedrock });
+        const bedrockGenTopMat = new THREE.MeshLambertMaterial({
+            map: textures.bedrockGeneratorTop,
+            emissive: new THREE.Color(0x4c1d95),
+            emissiveIntensity: 0.45
+        });
+        const bedrockGenSideMat = new THREE.MeshLambertMaterial({ map: textures.bedrockGeneratorSide });
         const woodSideMat = new THREE.MeshLambertMaterial({ map: textures.woodSide });
         const woodTopMat = new THREE.MeshLambertMaterial({ map: textures.woodTop });
         const planksMat = new THREE.MeshLambertMaterial({ map: textures.planks });
@@ -258,6 +269,7 @@ export class World {
         const ironOreMat = new THREE.MeshLambertMaterial({ map: textures.ironOre });
         const goldOreMat = new THREE.MeshLambertMaterial({ map: textures.goldOre });
         const lapisOreMat = new THREE.MeshLambertMaterial({ map: textures.lapisOre });
+        const lapisBlockMat = new THREE.MeshLambertMaterial({ map: textures.lapisBlock });
         const chestSideMat = new THREE.MeshLambertMaterial({ map: textures.chestSide });
         const chestTopMat = new THREE.MeshLambertMaterial({ map: textures.chestTop });
         const chestFrontMat = new THREE.MeshLambertMaterial({ map: textures.chestFront });
@@ -491,6 +503,8 @@ export class World {
             dirt: 25000,
             grass: 14000,
             obsidian: 14000,
+            bedrock: 10000,
+            bedrock_generator: 500,
             wood: 5000,
             planks: 10000,
             leaf: 10000,
@@ -511,6 +525,7 @@ export class World {
             iron_ore: 5000,
             gold_ore: 5000,
             lapis_ore: 5000,
+            lapis_block: 4000,
             bookshelf: 3000,
             chest: 2000,
             crafting: 2000,
@@ -542,6 +557,8 @@ export class World {
             stone: stoneMat,
             cobblestone: cobblestoneMat,
             obsidian: obsidianMat,
+            bedrock: bedrockMat,
+            bedrock_generator: [bedrockGenSideMat, bedrockGenSideMat, bedrockGenTopMat, bedrockMat, bedrockGenSideMat, bedrockGenSideMat],
             wood: [woodSideMat, woodSideMat, woodTopMat, woodTopMat, woodSideMat, woodSideMat],
             planks: planksMat,
             leaf: leafMat,
@@ -562,6 +579,7 @@ export class World {
             iron_ore: ironOreMat,
             gold_ore: goldOreMat,
             lapis_ore: lapisOreMat,
+            lapis_block: lapisBlockMat,
             bookshelf: [bookshelfSideMat, bookshelfSideMat, planksMat, planksMat, bookshelfSideMat, bookshelfSideMat],
             chest: [chestSideMat, chestSideMat, chestTopMat, chestTopMat, chestFrontMat, chestSideMat],
             crafting: [craftingSideMat, craftingSideMat, craftingTopMat, woodTopMat, craftingSideMat, craftingSideMat],
@@ -1378,6 +1396,7 @@ export class World {
         const strideY = this.depth;
 
         const liquidPriority = (type) => {
+            if (type === 'bedrock') return 40;
             if (type === 'obsidian') return 30;
             if (type === 'cobblestone' || type === 'stone') return 20;
             if (type.startsWith('water_') || type.startsWith('lava_')) {
@@ -1418,6 +1437,15 @@ export class World {
             for (let y = 0; y < this.height; y++) {
                 for (let z = 0; z < this.depth; z++) {
                     const type = this.grid[idx];
+                    if (type === 'bedrock_generator') {
+                        if (y < this.height - 1 && !this.grid[idx + strideY]) {
+                            propose(idx + strideY, 'bedrock');
+                            steamCoords.push(idx + strideY);
+                            changed = true;
+                        }
+                        idx++;
+                        continue;
+                    }
                     if (type && type.startsWith('lava_')) {
                         const adjHorizAndUp = [];
                         if (x > 0) adjHorizAndUp.push(idx - strideX);
@@ -1436,7 +1464,10 @@ export class World {
                         }
 
                         if (hasWaterTouch) {
-                            const formed = type === 'lava_source' ? 'obsidian' : 'cobblestone';
+                            const belowBlock = y > 0 ? this.grid[idx - strideY] : null;
+                            const formed = (type === 'lava_source' && isBedrockGeneratorReaction(belowBlock))
+                                ? 'bedrock'
+                                : (type === 'lava_source' ? 'obsidian' : 'cobblestone');
                             toRemove.add(idx);
                             propose(idx, formed);
                             steamCoords.push(idx);
@@ -1531,7 +1562,7 @@ export class World {
             this.grid[rIdx] = undefined;
         }
         for (const [aIdx, nextType] of proposedAdditions.entries()) {
-            const isSolidConversion = nextType === 'cobblestone' || nextType === 'obsidian' || nextType === 'stone';
+            const isSolidConversion = nextType === 'bedrock' || nextType === 'cobblestone' || nextType === 'obsidian' || nextType === 'stone';
             if (isSolidConversion || this.grid[aIdx] === undefined) {
                 this.grid[aIdx] = nextType;
                 if (nextType === 'cobblestone') {
@@ -1551,6 +1582,14 @@ export class World {
                 }
             }
         }
+    }
+
+    triggerBedrockGeneratorAt(x, y, z) {
+        if (normalizeBlockType(this.getBlockAt(x, y, z)) !== 'bedrock_generator') return false;
+        if (y + 1 >= this.height || this.getBlockAt(x, y + 1, z)) return false;
+        this.addBlock(x, y + 1, z, 'bedrock', true);
+        this.spawnCropParticles(x, y + 1.1, z, 0x7c3aed);
+        return true;
     }
 
     save(storageKey = 'nizamcraft-save') {

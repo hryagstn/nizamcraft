@@ -2927,6 +2927,187 @@ body.is-mobile #guide-panel {
     }
 }
 
+#flight-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--mc-hud-bg);
+    border: 2px solid #257ca3;
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
+    padding: 5px 10px;
+    border-radius: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #9be7ff;
+    text-shadow: var(--mc-text-shadow-sm);
+    white-space: nowrap;
+}
+
+.mobile-top-btn.is-active {
+    background: var(--mc-green);
+    color: var(--mc-yellow);
+}
+
+#mobile-btn-descend {
+    width: 44px;
+    height: 44px;
+    bottom: 6px;
+    right: 132px;
+    background: rgba(37, 124, 163, 0.88);
+}
+
+/* Authentic Minecraft Inventory Character + Vertical Armor Column */
+.mc-character-panel {
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+}
+
+.mc-character-panel .armor-slots-container {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 2px;
+}
+
+.mc-character-panel .player-preview-box {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    background: #0d0d0d;
+}
+
+#bag-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+    background: #555555;
+    padding: 2px;
+}
+
+#chest-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 2px;
+    background: #555555;
+    padding: 2px;
+}
+
+#selected-item-detail {
+    background: #100010;
+    border: 2px solid #5000ff;
+    box-shadow: 0 0 0 2px #100010;
+    color: #f5f5f5;
+    padding: 7px 10px;
+    text-shadow: 1px 1px 0 #000000;
+}
+
+/* Authentic Minecraft Crafting Square Slot Palette */
+.palette-chip.mc-slot-chip {
+    width: 44px;
+    height: 44px;
+    padding: 2px;
+    position: relative;
+    justify-content: center;
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+    color: #ffffff;
+}
+
+.palette-chip.mc-slot-chip:hover {
+    background: #a8a8a8;
+}
+
+.palette-chip.mc-slot-chip.selected {
+    background: #6c80a8;
+    border-color: var(--mc-yellow);
+    outline: 2px solid #111111;
+    outline-offset: -3px;
+}
+
+.craft-matrix {
+    gap: 2px;
+}
+
+.craft-output-slot {
+    outline: 2px solid #1b1b1b;
+    outline-offset: 2px;
+}
+
+/* Authentic Minecraft Enchanting Altar & 3-Slot Anvil Stages */
+.mc-altar-stage,
+.mc-anvil-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #9f9f9f;
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
+}
+
+.mc-altar-book {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #3d225c;
+    border: 2px solid #111111;
+    box-shadow: inset 2px 2px 0 #7b4cb8, inset -2px -2px 0 #201033;
+}
+
+.mc-stage-slot {
+    width: 48px;
+    height: 48px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+}
+
+.mc-stage-slot.has-item {
+    background: #777777;
+}
+
+.mc-stage-slot.result.ready {
+    background: var(--mc-enchant);
+    border-color: var(--mc-yellow);
+    box-shadow: inset 2px 2px 0 #9f70db, inset -2px -2px 0 #3a1f56;
+}
+
+.mc-stage-op {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--mc-text-dark);
+    display: inline-flex;
+    align-items: center;
+}
+
+.offer-runes {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: #e8c78a;
+    opacity: 0.85;
+    line-height: 1.1;
+}
+
+@media (max-width: 739px) {
+    #bag-grid,
+    #chest-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .mc-character-panel {
+        grid-template-columns: 44px minmax(0, 1fr);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

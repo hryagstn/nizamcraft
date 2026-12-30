@@ -2456,6 +2456,136 @@ textures.houseHeadWindow = createPixelTexture((ctx) => {
     ctx.fillRect(2, 7, 12, 2);
 });
 
+// 80. Fence (Wood Post & Icon), Wire (Post & Barbed Chain-Link), and Pikachu
+textures.fencePost = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#b07d56';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let x = 0; x < 16; x++) {
+        if (x === 0 || x === 15) {
+            ctx.fillStyle = '#6d4c33';
+            ctx.fillRect(x, 0, 1, 16);
+        } else if (x === 3 || x === 9 || x === 12) {
+            ctx.fillStyle = '#8c5b36';
+            ctx.fillRect(x, 0, 1, 16);
+        } else if (x === 5 || x === 11) {
+            ctx.fillStyle = '#c29563';
+            ctx.fillRect(x, 0, 1, 16);
+        }
+    }
+    ctx.fillStyle = '#6d4c33';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+});
+
+textures.fenceIcon = createPixelTexture((ctx) => {
+    ctx.clearRect(0, 0, 16, 16);
+    // Horizontal rails
+    ctx.fillStyle = '#8c5b36';
+    ctx.fillRect(0, 4, 16, 3);
+    ctx.fillRect(0, 10, 16, 3);
+    ctx.fillStyle = '#c29563';
+    ctx.fillRect(0, 4, 16, 1);
+    ctx.fillRect(0, 10, 16, 1);
+    ctx.fillStyle = '#6d4c33';
+    ctx.fillRect(0, 6, 16, 1);
+    ctx.fillRect(0, 12, 16, 1);
+    // Two vertical oak posts
+    ctx.fillStyle = '#b07d56';
+    ctx.fillRect(2, 1, 3, 14);
+    ctx.fillRect(11, 1, 3, 14);
+    ctx.fillStyle = '#c29563';
+    ctx.fillRect(2, 1, 1, 14);
+    ctx.fillRect(11, 1, 1, 14);
+    ctx.fillStyle = '#6d4c33';
+    ctx.fillRect(4, 1, 1, 14);
+    ctx.fillRect(13, 1, 1, 14);
+    ctx.fillRect(2, 1, 3, 1);
+    ctx.fillRect(11, 1, 3, 1);
+});
+
+textures.wirePost = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(3, 0, 3, 16);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(4, 0, 1, 16);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(13, 0, 3, 16);
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+});
+
+textures.wire = createPixelTexture((ctx) => {
+    ctx.clearRect(0, 0, 16, 16);
+    // Horizontal steel strands (top, middle, bottom)
+    for (const y of [2, 8, 13]) {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, y, 16, 1);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(0, y - 1, 16, 1);
+    }
+    // Diagonal criss-cross chain-link wires
+    for (let i = 0; i < 16; i++) {
+        const y1 = (i * 2) % 16;
+        const y2 = 15 - y1;
+        ctx.fillStyle = i % 2 === 0 ? '#cbd5e1' : '#475569';
+        ctx.fillRect(i, y1, 1, 1);
+        ctx.fillRect(i, y2, 1, 1);
+        if (i + 1 < 16) {
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(i, (y1 + 8) % 16, 1, 1);
+            ctx.fillRect(i, (y2 + 8) % 16, 1, 1);
+        }
+    }
+    // Metallic barb spikes along top wire and cross-points
+    for (const [bx, by] of [[3, 1], [11, 1], [4, 7], [12, 7], [7, 12]]) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(bx - 1, by, 3, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(bx, by - 1, 1, 2);
+        ctx.fillRect(bx + 1, by + 1, 1, 1);
+    }
+});
+
+textures.pikachuFace = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#ffe119';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 15, 16, 1);
+    // Vertical rectangular eyes
+    for (const ex of [3, 11]) {
+        ctx.fillStyle = '#1c140d';
+        ctx.fillRect(ex, 6, 2, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ex, 7, 2, 2);
+    }
+    // Tiny dark nose
+    ctx.fillStyle = '#1c140d';
+    ctx.fillRect(7, 9, 2, 1);
+    // Cute small open orange/peach mouth
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(6, 11, 4, 1);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(6, 12, 4, 1);
+    // Bright crimson-red rectangular cheeks
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 11, 3, 4);
+    ctx.fillRect(13, 11, 3, 4);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(0, 14, 3, 1);
+    ctx.fillRect(13, 14, 3, 1);
+});
+
+textures.pikachuTop = createPixelTexture((ctx) => {
+    ctx.fillStyle = '#ffe119';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#6b3a12';
+    ctx.fillRect(0, 2, 16, 3);
+    ctx.fillRect(0, 6, 16, 3);
+});
+
 const BLOCK_TEXTURE_KEY = {
     grass: 'grassSide',
     dirt: 'dirt',
@@ -2500,6 +2630,8 @@ const BLOCK_TEXTURE_KEY = {
     redstone: 'redstoneOn',
     laser: 'laserFrontOn',
     saw: 'sawBlade',
+    fence: 'fenceIcon',
+    wire: 'wire',
     pressure_plate: 'pressurePlateTop',
     button: 'buttonTop',
     lever: 'leverTop',

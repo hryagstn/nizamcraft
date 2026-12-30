@@ -8,6 +8,9 @@ import {
     parseBlockState,
     isSolidBlock,
     PASSABLE_BLOCKS,
+    TALL_BARRIER_BLOCKS,
+    canBarrierConnectTo,
+    isEntityTouchingWire,
     checkGridAABB,
     rollUndergroundBlock,
     insertItemIntoSlots,
@@ -105,7 +108,7 @@ test('checkGridAABB aligns hitboxes with centered [-0.5, +0.5] voxel meshes and 
 
     // Dipping below 5.5 collides with block y=5
     const hit = checkGridAABB(getBlock, 0, 5.42, 0, 0.3, 1.8);
-    assert.deepEqual(hit, { x: 0, y: 5, z: 0, type: 'stone' });
+    assert.deepEqual(hit, { x: 0, y: 5, z: 0, type: 'stone', topY: 5.5 });
 
     // Standing at x=0.85 (range [0.55, 1.15]) next to block x=0 ([-0.5, 0.5]) does not hit invisible +X wall
     assert.equal(checkGridAABB(getBlock, 0.85, 5.0, 0, 0.3, 1.8), null);
@@ -396,7 +399,7 @@ test('World starts completely flat without trees, invalidates legacy pre-v2 save
     assert.equal(storageMap.has('nizamcraft-player'), false);
 
     // 2. Surface is flat grass land (z < 22), sandy beach (22..24), and deep sea (z >= 25) with zero trees
-    assert.equal(world.blockTypesList.length, 46);
+    assert.equal(world.blockTypesList.length, 48);
     for (let x = -world.width / 2; x < world.width / 2; x++) {
         for (let z = -world.depth / 2; z < world.depth / 2; z++) {
             assert.equal(world.getBlockAt(x, 0, z), 'obsidian');
@@ -1378,12 +1381,12 @@ test('Senapan Nuklir deals massive AoE nuclear damage to hostiles without hurtin
     }
 });
 
-test('Character roster switch helpers default all 37 characters to OFF and filter spawns safely', () => {
-    assert.equal(CHARACTER_ROSTER.length, 37);
+test('Character roster switch helpers default all 38 characters to OFF and filter spawns safely', () => {
+    assert.equal(CHARACTER_ROSTER.length, 38);
     const rosterTypes = CHARACTER_ROSTER.map(c => c.type);
-    assert.equal(new Set(rosterTypes).size, 37, 'Expected 37 unique character types in CHARACTER_ROSTER');
+    assert.equal(new Set(rosterTypes).size, 38, 'Expected 38 unique character types in CHARACTER_ROSTER');
 
-    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon', 'sirenhead', 'househead']) {
+    for (const id of ['bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'pikachu', 'sandworm', 'optimus', 'bloop', 'whaleeater', 'enderman', 'blaze', 'enderdragon', 'sirenhead', 'househead']) {
         assert.ok(rosterTypes.includes(id), `Expected ${id} in CHARACTER_ROSTER`);
     }
 
@@ -1410,7 +1413,7 @@ test('Character roster switch helpers default all 37 characters to OFF and filte
     assert.equal(eligibleBefore.includes('penduduk'), true, 'Non-unique enabled character can still spawn');
 
     const allOn = setAllCharactersEnabled(defaults, true);
-    assert.equal(countEnabledCharacters(allOn), 37);
+    assert.equal(countEnabledCharacters(allOn), 38);
     const allOff = setAllCharactersEnabled(allOn, false);
     assert.equal(countEnabledCharacters(allOff), 0);
 });
@@ -2125,4 +2128,164 @@ test('Sandworm burrows underground, End dimension/End Stone work, SirenHead & Ho
     assert.equal(world.getBlockAt(2, 6, 0), 'end_portal_frame_on');
     assert.equal(world.getBlockAt(6, 6, 0), 'end_stone');
     assert.equal(world.getBlockAt(15, 10, 0), 'obsidian');
+});
+
+test('Pikachu ally, Fence block, and Wire barrier block register, auto-connect, collide at 1.5 height, and deal contact damage', async () => {
+    assert.equal(HOSTILE_MOBS.has('pikachu'), false);
+    assert.equal(TALL_BARRIER_BLOCKS.has('fence'), true);
+    assert.equal(TALL_BARRIER_BLOCKS.has('wire'), true);
+    assert.equal(canBarrierConnectTo('fence'), true);
+    assert.equal(canBarrierConnectTo('wire'), true);
+    assert.equal(canBarrierConnectTo('stone'), true);
+    assert.equal(canBarrierConnectTo('water'), false);
+    assert.equal(canBarrierConnectTo('piston_head'), false);
+
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const { textures } = await import('../src/utils/textures.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    for (const type of ['fence', 'wire', 'spawn_pikachu']) {
+        assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
+        assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
+    }
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+
+    for (const texKey of ['fencePost', 'fenceIcon', 'wirePost', 'wire', 'pikachuFace', 'pikachuTop']) {
+        assert.ok(textures[texKey], `Expected textures.${texKey}`);
+    }
+
+    // 3x3 Crafting recipes for fence and wire
+    const fenceGrid = [
+        null, null, null,
+        'planks', 'stick', 'planks',
+        'planks', 'stick', 'planks'
+    ];
+    assert.equal(matchCraftingGrid(fenceGrid, 3)?.recipe.id, 'fence');
+    const wireGrid = [
+        null, null, null,
+        'iron_ingot', 'iron_ingot', 'iron_ingot',
+        'iron_ingot', 'iron_ingot', 'iron_ingot'
+    ];
+    assert.equal(matchCraftingGrid(wireGrid, 3)?.recipe.id, 'wire');
+
+    const THREE = await import('three');
+    const { World, BLOCK_TYPES } = await import('../src/world/world.js');
+    const { Pikachu, Zombie, Skeleton, JJ, Chicken, IronGolem, ElectricBolt } = await import('../src/entities/mob.js');
+    assert.ok(BLOCK_TYPES.fence && BLOCK_TYPES.wire);
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    world.generateOneBlockTerrain('grass');
+
+    // Standalone fence: 1 post, 0 rails
+    world.addBlock(0, 7, 0, 'fence', true);
+    assert.equal(world.instancedMeshMap.get('fence').count, 1);
+    assert.equal(world.auxMeshMap.get('fence_rail_upper').count, 0);
+    assert.equal(world.auxMeshMap.get('fence_rail_lower').count, 0);
+
+    // Adjacent fence: 2 posts, 2 upper rails, 2 lower rails
+    world.addBlock(1, 7, 0, 'fence', true);
+    assert.equal(world.instancedMeshMap.get('fence').count, 2);
+    assert.equal(world.auxMeshMap.get('fence_rail_upper').count, 2);
+    assert.equal(world.auxMeshMap.get('fence_rail_lower').count, 2);
+
+    // Standalone wire: 1 post, 2 panels (E+W default)
+    world.addBlock(5, 7, 5, 'wire', true);
+    assert.equal(world.instancedMeshMap.get('wire').count, 1);
+    assert.equal(world.auxMeshMap.get('wire_panel').count, 2);
+
+    // Wire adjacent to fence auto-connects both sides
+    world.addBlock(2, 7, 0, 'wire', true);
+    assert.equal(world.instancedMeshMap.get('wire').count, 2);
+    assert.equal(world.auxMeshMap.get('fence_rail_upper').count, 3);
+    assert.equal(world.auxMeshMap.get('fence_rail_lower').count, 3);
+    assert.equal(world.auxMeshMap.get('wire_panel').count, 3);
+
+    // 1.5-block tall barrier collision: blocks jump peak at y = 7.4, clears at y = 8.0
+    const hitBarrier = checkGridAABB(world.boundGetBlockAt, 0, 7.4, 0, 0.3, 1.8);
+    assert.ok(hitBarrier && hitBarrier.type === 'fence');
+    assert.equal(hitBarrier.topY, 8.0);
+    assert.equal(checkGridAABB(world.boundGetBlockAt, 0, 8.0, 0, 0.3, 1.8), null);
+
+    // Wire contact hazard triggers on top and side press, ignores safe distance (0.15)
+    assert.equal(isEntityTouchingWire(world.boundGetBlockAt, 5, 8.0, 5, 0.3, 1.8), true);
+    assert.equal(isEntityTouchingWire(world.boundGetBlockAt, 5.82, 7.0, 5, 0.3, 1.8), true);
+    assert.equal(isEntityTouchingWire(world.boundGetBlockAt, 5.95, 7.0, 5, 0.3, 1.8), false);
+
+    // Pikachu Iron Golem-style non-aggression & electric powers (Thunderbolt chain + Sky Thunder Strike AoE)
+    let playerHits = 0;
+    const mockGame = {
+        player: {
+            position: new THREE.Vector3(0, 7, 0),
+            velocity: new THREE.Vector3(),
+            width: 0.6,
+            height: 1.8,
+            takeDamage() { playerHits++; }
+        },
+        mobs: [],
+        particles: [],
+        arrows: [],
+        showNotification() {},
+        onMobDefeated() {}
+    };
+
+    const pikachu = new Pikachu(0, 7, 0, scene, world, mockGame);
+    const jj = new JJ(1, 7, 0, scene, world, mockGame);
+    const chicken = new Chicken(-1, 7, 0, scene, world, mockGame);
+    const golem = new IronGolem(0, 7, -1, scene, world, mockGame);
+    mockGame.mobs.push(pikachu, jj, chicken, golem);
+
+    assert.ok(pikachu.lEar && pikachu.rEar && pikachu.tailGroup);
+    assert.ok(pikachu.flLeg && pikachu.frLeg && pikachu.blLeg && pikachu.brLeg);
+    assert.equal(pikachu.isFriendly, true);
+    assert.equal(pikachu.hp, 300);
+
+    // 1. Peaceful mode: never attacks player, friends, animals, or golems
+    for (let i = 0; i < 12; i++) {
+        pikachu.update(0.08);
+    }
+    assert.equal(mockGame.arrows.length, 0, 'Expected Pikachu never to attack non-hostile characters');
+    assert.equal(playerHits, 0);
+    assert.equal(jj.hp, jj.maxHp);
+    assert.equal(chicken.hp, chicken.maxHp);
+    assert.equal(golem.hp, golem.maxHp);
+
+    // 2. Thunderbolt + Chain Lightning hits primary Zombie and chains to nearby Skeleton
+    const zombie = new Zombie(0, 7, 8, scene, world, mockGame);
+    const skeleton = new Skeleton(2, 7, 8, scene, world, mockGame);
+    mockGame.mobs.push(zombie, skeleton);
+    pikachu.thunderCooldown = 99;
+    pikachu.attackCooldown = 0;
+    for (let i = 0; i < 4; i++) {
+        pikachu.update(0.08);
+    }
+    assert.ok(
+        mockGame.arrows.some(a => a instanceof ElectricBolt && a.isElectric && a.color === 0xfde047),
+        'Expected Pikachu to cast golden ElectricBolt Thunderbolt'
+    );
+    assert.ok(zombie.hp < zombie.maxHp, 'Expected Thunderbolt to damage Zombie');
+    assert.ok(skeleton.hp < skeleton.maxHp, 'Expected chain lightning to jump to nearby Skeleton');
+
+    // 3. Sky Thunder Strike AoE hits hostile Zombie heavily without hurting nearby JJ, Chicken, or player
+    const closeZombie = new Zombie(0, 7, 4, scene, world, mockGame);
+    jj.position.set(1, 7, 4);
+    chicken.position.set(-1, 7, 4);
+    pikachu.position.set(0, 7, 0);
+    pikachu.thunderCooldown = 0;
+    pikachu.attackCooldown = 0;
+    mockGame.mobs.push(closeZombie);
+    for (let i = 0; i < 4; i++) {
+        pikachu.update(0.08);
+    }
+    assert.ok(closeZombie.hp <= 45, `Expected Thunder Strike to deal heavy damage to close Zombie, got hp=${closeZombie.hp}`);
+    assert.equal(jj.hp, jj.maxHp, 'Expected Thunder Strike AoE never to hurt JJ');
+    assert.equal(chicken.hp, chicken.maxHp, 'Expected Thunder Strike AoE never to hurt Chicken');
+    assert.equal(playerHits, 0, 'Expected Thunder Strike AoE never to hurt player');
+
+    for (const arr of mockGame.arrows) arr.destroy();
+    for (const m of mockGame.mobs) m.cleanupMesh();
+    for (const p of mockGame.particles) {
+        scene.remove(p.mesh);
+        p.material?.dispose();
+    }
 });

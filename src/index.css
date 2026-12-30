@@ -1,29 +1,50 @@
-/* NizamCraft HUD & Workbench Interface */
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Rubik:wght@400;500;600;700&display=swap');
+/* NizamCraft x Maizen World — Minecraft Classic Pixel GUI Theme */
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap');
 
 :root {
-    --surface-base: #0b101d;
-    --surface-panel: rgba(13, 19, 33, 0.84);
-    --surface-panel-strong: rgba(13, 19, 33, 0.94);
-    --surface-slot: rgba(7, 11, 20, 0.68);
-    --border-subtle: rgba(148, 163, 184, 0.18);
-    --border-strong: rgba(148, 163, 184, 0.36);
-    --text-primary: #f8fafc;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
-    --accent-blue: #1d4ed8;
-    --accent-blue-hover: #1e40af;
-    --accent-blue-tint: rgba(59, 130, 246, 0.22);
-    --accent-emerald: #047857;
-    --accent-emerald-hover: #065f46;
-    --accent-violet: #6d28d9;
-    --accent-violet-hover: #5b21b6;
-    --accent-violet-border: rgba(192, 132, 252, 0.55);
-    --accent-danger: #be123c;
-    --accent-danger-hover: #9f1239;
-    --focus-ring: #60a5fa;
-    --font-main: 'Rubik', system-ui, -apple-system, sans-serif;
-    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --mc-bg-dirt: #1d140e;
+    --mc-gui-bg: #c6c6c6;
+    --mc-gui-tray: #b0b0b0;
+    --mc-slot-bg: #8b8b8b;
+    --mc-card-dark: #575757;
+    --mc-card-hover: #696969;
+    --mc-btn-stone: #737373;
+    --mc-btn-hover: #6e7fa6;
+    --mc-green: #3c8527;
+    --mc-green-hover: #4ca233;
+    --mc-green-dark: #2a5e1c;
+    --mc-moss: #356926;
+    --mc-blue: #4a6296;
+    --mc-blue-hover: #5875b3;
+    --mc-sky: #257ca3;
+    --mc-sky-hover: #2d95c4;
+    --mc-red: #dc2626;
+    --mc-danger: #8f2a2a;
+    --mc-danger-hover: #a83434;
+    --mc-xp: #80ff20;
+    --mc-armor: #d4d4d8;
+    --mc-enchant: #66389c;
+    --mc-enchant-hover: #7a46b8;
+    --mc-parchment: #6b5840;
+    --mc-parchment-hover: #6653a0;
+    --mc-gold: #ffffa0;
+    --mc-yellow: #ffff55;
+    --mc-text-dark: #1f1f1f;
+    --mc-text-muted-dark: #3a3a3a;
+    --mc-text-light: #ffffff;
+    --mc-text-secondary: #e5e5e5;
+    --mc-text-muted-light: #c2c2c2;
+    --mc-border-black: #111111;
+    --mc-hud-bg: rgba(20, 20, 20, 0.84);
+    --focus-ring: #ffff55;
+    --mc-bevel-raised: inset 2px 2px 0 rgba(255, 255, 255, 0.45), inset -2px -3px 0 rgba(0, 0, 0, 0.42);
+    --mc-bevel-panel: inset 3px 3px 0 #ffffff, inset -3px -3px 0 #555555;
+    --mc-bevel-tray: inset 2px 2px 0 #555555, inset -2px -2px 0 #ededed;
+    --mc-bevel-slot: inset 2px 2px 0 #373737, inset -2px -2px 0 #ffffff;
+    --mc-text-shadow: 2px 2px 0 #1b1b1b;
+    --mc-text-shadow-sm: 1px 1px 0 #1b1b1b;
+    --font-main: 'Pixelify Sans', monospace, system-ui, sans-serif;
+    --font-display: 'Silkscreen', 'Pixelify Sans', monospace, sans-serif;
 }
 
 *,
@@ -33,8 +54,8 @@
 }
 
 ::selection {
-    background: rgba(59, 130, 246, 0.35);
-    color: var(--text-primary);
+    background: #3c8527;
+    color: #ffffa0;
 }
 
 :focus-visible {
@@ -44,22 +65,27 @@
 
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.35) rgba(11, 16, 29, 0.4);
+    scrollbar-color: #737373 #2b2b2b;
 }
 
 *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 10px;
+    height: 10px;
 }
 
 *::-webkit-scrollbar-track {
-    background: rgba(11, 16, 29, 0.4);
-    border-radius: 999px;
+    background: #2b2b2b;
+    border: 2px solid #111111;
 }
 
 *::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
-    border-radius: 999px;
+    background: #8b8b8b;
+    border: 1px solid #111111;
+    box-shadow: inset 2px 2px 0 #c6c6c6, inset -2px -2px 0 #555555;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: #a0a0a0;
 }
 
 html,
@@ -72,8 +98,8 @@ body {
     overflow: hidden;
     overflow-x: clip;
     font-family: var(--font-main);
-    background-color: var(--surface-base);
-    color: var(--text-primary);
+    background-color: var(--mc-bg-dirt);
+    color: var(--mc-text-light);
     user-select: none;
     -webkit-user-select: none;
     touch-action: manipulation;
@@ -93,9 +119,9 @@ canvas {
 .pixel-thumb {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
-    border-radius: 4px;
+    border-radius: 0;
     display: block;
-    box-shadow: 0 2px 6px rgba(2, 6, 23, 0.45);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
 }
 
 .screen-flash-overlay {
@@ -122,36 +148,41 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 /* ==========================================
-   START & PAUSE MENU OVERLAY
+   START & PAUSE MENU OVERLAY (MINECRAFT DIRT + STONE)
    ========================================== */
 #play-overlay {
     position: fixed;
     inset: 0;
     width: 100vw;
     height: 100dvh;
-    background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.78) 0%, rgba(5, 8, 18, 0.94) 100%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background-color: rgba(24, 16, 11, 0.88);
+    background-image:
+        linear-gradient(45deg, rgba(56, 38, 25, 0.36) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(56, 38, 25, 0.36) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(42, 28, 18, 0.42) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(42, 28, 18, 0.42) 75%);
+    background-size: 32px 32px;
+    background-position: 0 0, 0 16px, 16px -16px, -16px 0;
     display: flex;
     justify-content: center;
     align-items: center;
     padding: 20px;
     z-index: 1000;
-    transition: opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.2s ease;
 }
 
 #overlay-container {
-    width: min(680px, 100%);
+    width: min(700px, 100%);
     max-height: 92dvh;
     overflow-y: auto;
-    padding: 30px 32px;
-    border-radius: 20px;
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-subtle);
-    box-shadow: 0 24px 56px rgba(2, 6, 23, 0.65);
+    padding: 26px 28px;
+    border-radius: 0;
+    background: #3a3a3a;
+    border: 3px solid var(--mc-border-black);
+    box-shadow: inset 3px 3px 0 #666666, inset -3px -3px 0 #1e1e1e, 0 10px 0 rgba(0, 0, 0, 0.52);
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 20px;
 }
 
 .overlay-left {
@@ -163,13 +194,24 @@ body:not(.in-game) #mobile-minecart-btn {
 
 #play-overlay h1 {
     font-family: var(--font-display);
-    font-size: clamp(1.75rem, 4.2vw, 2.65rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
+    font-size: clamp(1.5rem, 3.8vw, 2.3rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
     margin: 0 0 10px 0;
-    color: var(--text-primary);
+    color: #f0f0f0;
+    text-shadow: 0 3px 0 #595959, 0 6px 0 #1a1a1a, 2px 2px 0 #1a1a1a;
     text-wrap: balance;
+}
+
+.overlay-subtitle {
+    font-size: 0.98rem;
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--mc-yellow);
+    text-shadow: var(--mc-text-shadow);
+    max-width: 56ch;
+    margin: 0 0 18px 0;
 }
 
 .overlay-cta-row {
@@ -186,124 +228,119 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 5px;
+    padding: 6px;
     margin-bottom: 16px;
-    border-radius: 12px;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: #242424;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #141414, inset -2px -2px 0 #484848;
 }
 
 .mode-pill-btn {
     font-family: var(--font-main);
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     font-weight: 700;
-    color: var(--text-secondary);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 8px;
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
+    background: #4e4e4e;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    border-radius: 0;
     padding: 8px 14px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .mode-pill-btn:hover {
-    color: var(--text-primary);
-    background: rgba(30, 41, 59, 0.65);
+    color: var(--mc-gold);
+    background: var(--mc-btn-hover);
 }
 
 .mode-pill-btn.active {
-    background: var(--accent-blue);
-    border-color: rgba(147, 197, 253, 0.42);
+    background: var(--mc-green);
     color: #ffffff;
 }
 
 .mode-pill-btn.survival-active {
-    background: var(--accent-emerald);
-    border-color: rgba(52, 211, 153, 0.48);
-    color: #ffffff;
+    background: #5a7d1e;
+    color: #ffffa0;
 }
 
 .mode-pill-btn.skyblock-active {
-    background: #0284c7;
-    border-color: rgba(56, 189, 248, 0.52);
+    background: var(--mc-sky);
     color: #ffffff;
+}
+
+#play-button {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow);
+    background: var(--mc-green);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #6cc349, inset -2px -4px 0 var(--mc-green-dark), 0 4px 0 #141414;
+    padding: 13px 32px;
+    border-radius: 0;
+    cursor: pointer;
+    transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+#play-button:hover {
+    background: var(--mc-green-hover);
+    color: var(--mc-gold);
+}
+
+#play-button:active {
+    transform: translateY(2px);
+    box-shadow: inset 2px 2px 0 var(--mc-green-dark), inset -2px -2px 0 #6cc349, 0 2px 0 #141414;
 }
 
 .characters-trigger-btn {
     padding: 13px 18px;
-    font-size: 0.96rem;
-    border-radius: 12px;
-    background: rgba(30, 41, 59, 0.88);
-    border-color: rgba(148, 163, 184, 0.28);
+    font-size: 0.94rem;
+    border-radius: 0;
+    background: var(--mc-btn-stone);
+    box-shadow: var(--mc-bevel-raised), 0 4px 0 #141414;
 }
 
 .char-count-pill {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.74rem;
+    padding: 2px 7px;
+    border-radius: 0;
+    font-size: 0.78rem;
     font-weight: 700;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
+    background: #242424;
+    border: 2px solid var(--mc-border-black);
+    color: var(--mc-text-secondary);
+    text-shadow: none;
     font-variant-numeric: tabular-nums;
 }
 
 .char-count-pill.has-active {
-    background: rgba(4, 120, 87, 0.3);
-    border-color: rgba(52, 211, 153, 0.5);
-    color: #a7f3d0;
-}
-
-.overlay-subtitle {
-    font-size: 0.96rem;
-    line-height: 1.5;
-    color: var(--text-secondary);
-    max-width: 54ch;
-    margin: 0 0 20px 0;
-}
-
-#play-button {
-    font-family: var(--font-main);
-    font-size: 1.04rem;
-    font-weight: 700;
-    color: #ffffff;
-    background: var(--accent-blue);
-    border: 1px solid rgba(147, 197, 253, 0.32);
-    padding: 13px 36px;
-    border-radius: 12px;
-    cursor: pointer;
-    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
-    transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-#play-button:hover {
-    background: var(--accent-blue-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 14px 28px rgba(2, 6, 23, 0.65);
-}
-
-#play-button:active {
-    transform: translateY(1px);
+    background: var(--mc-green-dark);
+    color: var(--mc-xp);
 }
 
 .overlay-right {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
 }
 
 .overlay-actions,
 .instructions,
 .mobile-instructions {
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 15px 18px;
+    background: #2a2a2a;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #181818, inset -2px -2px 0 #4d4d4d;
+    border-radius: 0;
+    padding: 14px 16px;
 }
 
 .mobile-instructions {
@@ -312,9 +349,10 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .section-heading {
     font-family: var(--font-display);
-    font-size: 0.95rem;
+    font-size: 0.85rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
     margin: 0 0 10px 0;
 }
 
@@ -326,35 +364,40 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .overlay-btn {
     font-family: var(--font-main);
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    background: rgba(30, 41, 59, 0.78);
-    border: 1px solid var(--border-subtle);
-    padding: 10px 10px;
-    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    padding: 10px 8px;
+    border-radius: 0;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     white-space: nowrap;
-    transition: background-color 0.18s ease, transform 0.18s ease;
+    transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .overlay-btn:hover {
-    background: rgba(51, 65, 85, 0.92);
-    transform: translateY(-1px);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
+}
+
+.overlay-btn:active {
+    box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45), inset -2px -2px 0 rgba(255, 255, 255, 0.35);
 }
 
 .overlay-btn.danger {
-    background: rgba(190, 18, 60, 0.22);
-    border-color: rgba(251, 113, 133, 0.35);
-    color: #fecdd3;
+    background: var(--mc-danger);
+    color: #ffe4e6;
 }
 
 .overlay-btn.danger:hover {
-    background: var(--accent-danger);
+    background: var(--mc-danger-hover);
     color: #ffffff;
 }
 
@@ -364,9 +407,10 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     margin-bottom: 8px;
-    color: var(--text-secondary);
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
 }
 
 .instruction-row:last-child,
@@ -378,28 +422,31 @@ body:not(.in-game) #mobile-minecart-btn {
 .key-mini {
     display: inline-block;
     font-family: var(--font-main);
-    background: rgba(30, 41, 59, 0.92);
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    padding: 2px 7px;
-    font-size: 0.76rem;
+    background: #5c5c5c;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.45), inset -1px -2px 0 rgba(0, 0, 0, 0.45);
+    border-radius: 0;
+    padding: 1px 7px;
+    font-size: 0.78rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
 }
 
 .key-mini {
     padding: 1px 6px;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
 }
 
 .key-tag-mobile {
-    background: var(--accent-blue-tint);
-    border: 1px solid rgba(96, 165, 250, 0.4);
-    border-radius: 6px;
+    background: #4e4e4e;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.35), inset -1px -1px 0 rgba(0, 0, 0, 0.45);
+    border-radius: 0;
     padding: 2px 8px;
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: var(--text-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--mc-gold);
 }
 
 /* ==========================================
@@ -410,10 +457,11 @@ body:not(.in-game) #mobile-minecart-btn {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     pointer-events: none;
     z-index: 100;
+    mix-blend-mode: difference;
 }
 
 #crosshair::before,
@@ -423,18 +471,17 @@ body:not(.in-game) #mobile-minecart-btn {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: rgba(248, 250, 252, 0.9);
-    box-shadow: 0 1px 3px rgba(2, 6, 23, 0.75);
+    background: #ffffff;
 }
 
 #crosshair::before {
-    width: 14px;
+    width: 16px;
     height: 2px;
 }
 
 #crosshair::after {
     width: 2px;
-    height: 14px;
+    height: 16px;
 }
 
 #context-prompt {
@@ -442,18 +489,19 @@ body:not(.in-game) #mobile-minecart-btn {
     top: calc(50% + 22px);
     left: 50%;
     transform: translateX(-50%);
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-    font-size: 0.78rem;
-    font-weight: 600;
+    background: #212121;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #141414;
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
+    font-size: 0.82rem;
+    font-weight: 700;
     padding: 5px 12px;
-    border-radius: 999px;
-    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.5);
+    border-radius: 0;
     pointer-events: none;
     z-index: 95;
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity 0.14s ease;
     white-space: nowrap;
 }
 
@@ -463,83 +511,80 @@ body:not(.in-game) #mobile-minecart-btn {
 
 #toast-msg {
     position: fixed;
-    top: -64px;
+    top: -68px;
     left: 50%;
     transform: translateX(-50%);
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-strong);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--text-primary);
-    padding: 10px 20px;
-    border-radius: 999px;
-    font-size: 0.86rem;
-    font-weight: 600;
-    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.55);
+    background: #212121;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #5a5a5a, inset -2px -2px 0 #141414, 0 6px 0 rgba(0, 0, 0, 0.45);
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
+    padding: 9px 18px;
+    border-radius: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
     z-index: 3000;
-    transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: top 0.22s steps(6, end);
     pointer-events: none;
     max-width: 90vw;
     text-align: center;
 }
 
 #toast-msg.show {
-    top: max(16px, env(safe-area-inset-top));
+    top: max(14px, env(safe-area-inset-top));
 }
 
 /* ==========================================
-   DESKTOP TOP-LEFT MINIMAL BAR & HELP PANEL
+   DESKTOP TOP-LEFT F3 HUD BAR & HELP PANEL
    ========================================== */
 #desktop-hint-bar {
     position: fixed;
-    top: 16px;
-    left: 16px;
+    top: 12px;
+    left: 12px;
     z-index: 20;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--surface-panel);
-    border: 1px solid var(--border-subtle);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    padding: 7px 13px;
-    border-radius: 12px;
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    box-shadow: 0 8px 22px rgba(2, 6, 23, 0.4);
+    background: var(--mc-hud-bg);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2);
+    padding: 6px 12px;
+    border-radius: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
     pointer-events: none;
 }
 
 .hint-dot {
-    color: var(--text-muted);
+    color: var(--mc-text-muted-light);
 }
 
 .hud-panel {
     position: fixed;
     z-index: 22;
     pointer-events: none;
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-subtle);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-radius: 14px;
+    background: rgba(20, 20, 20, 0.9);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #4d4d4d, inset -2px -2px 0 #141414;
+    border-radius: 0;
     padding: 14px 16px;
-    box-shadow: 0 12px 30px rgba(2, 6, 23, 0.5);
 }
 
 #guide-panel {
-    top: 58px;
-    left: 16px;
-    width: 268px;
+    top: 52px;
+    left: 12px;
+    width: 280px;
 }
 
 #guide-panel h3 {
     margin: 0 0 10px 0;
     font-family: var(--font-display);
-    font-size: 0.94rem;
+    font-size: 0.84rem;
     font-weight: 700;
-    color: #93c5fd;
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
 }
 
 /* Mobile Top-Right Safe 3-Button Bar (hidden on Desktop) */
@@ -549,50 +594,49 @@ body:not(.in-game) #mobile-minecart-btn {
     top: max(10px, env(safe-area-inset-top));
     right: max(12px, env(safe-area-inset-right));
     z-index: 35;
-    gap: 8px;
+    gap: 6px;
 }
 
 .mobile-top-btn {
     min-height: 42px;
-    padding: 0 13px;
-    border-radius: 12px;
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-strong);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--text-primary);
+    padding: 0 12px;
+    border-radius: 2px;
+    background: rgba(68, 68, 68, 0.88);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.82rem;
+    font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.48);
     touch-action: manipulation;
 }
 
 .mobile-top-btn:active {
-    background: var(--accent-blue);
-    transform: scale(0.96);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
 .mobile-top-btn.pause-btn {
-    background: rgba(30, 41, 59, 0.92);
+    background: rgba(48, 48, 48, 0.92);
 }
 
 /* ==========================================
-   STATUS BARS ROW (HP + DEF + HELD BADGE)
+   STATUS BARS ROW (HP RED, IRON ARMOR, LIME XP)
    ========================================== */
 #status-bars-row {
     position: fixed;
-    bottom: 98px;
+    bottom: 94px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     z-index: 20;
     pointer-events: none;
     font-variant-numeric: tabular-nums;
@@ -606,47 +650,46 @@ body:not(.in-game) #mobile-minecart-btn {
 #dimension-badge {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    background: var(--surface-panel);
-    border: 1px solid var(--border-subtle);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    padding: 6px 12px;
-    border-radius: 10px;
-    box-shadow: 0 8px 22px rgba(2, 6, 23, 0.42);
+    gap: 7px;
+    background: var(--mc-hud-bg);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
+    padding: 5px 10px;
+    border-radius: 0;
+    text-shadow: var(--mc-text-shadow-sm);
 }
 
 #oneblock-badge {
-    border-color: rgba(52, 211, 153, 0.45);
-    font-size: 0.76rem;
+    border-color: #2f5c1e;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: #a7f3d0;
+    color: #b7ff7f;
     white-space: nowrap;
 }
 
 #oneblock-badge.skyblock-mode {
-    border-color: rgba(56, 189, 248, 0.52);
-    color: #bae6fd;
+    border-color: #1f6b8e;
+    color: #9be7ff;
 }
 
 #dimension-badge {
-    border-color: rgba(248, 113, 113, 0.55);
-    font-size: 0.76rem;
+    border-color: #7f1d1d;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: #fecaca;
+    color: #fca5a5;
     white-space: nowrap;
 }
 
 #dimension-badge.end-dimension {
-    border-color: rgba(192, 132, 252, 0.65);
+    border-color: #6b21a8;
     color: #e9d5ff;
 }
 
 #held-item-badge {
-    border-color: var(--accent-violet-border);
-    font-size: 0.76rem;
+    border-color: #5b3782;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--mc-gold);
     max-width: 240px;
     white-space: nowrap;
     overflow: hidden;
@@ -659,137 +702,170 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .hp-icon {
-    color: #fb7185;
+    color: #ef4444;
 }
 
 .def-icon {
-    color: #60a5fa;
+    color: var(--mc-armor);
 }
 
 .xp-icon {
-    color: #a3e635;
+    color: var(--mc-xp);
 }
 
 #health-bar,
 #armor-bar,
 #xp-bar {
-    width: 112px;
-    height: 8px;
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 999px;
+    position: relative;
+    width: 120px;
+    height: 11px;
+    background: #2a0f0f;
+    border: 2px solid #000000;
+    border-radius: 0;
     overflow: hidden;
 }
 
-#armor-bar,
+#armor-bar {
+    width: 84px;
+    background: #1f242b;
+}
+
 #xp-bar {
-    width: 78px;
+    width: 90px;
+    background: #182910;
+}
+
+#health-bar::after,
+#armor-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, 0.55) 10px 12px);
+}
+
+#xp-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(0, 0, 0, 0.48) 4px 5px);
 }
 
 #health-fill {
     width: 100%;
     height: 100%;
-    background: #10b981;
-    border-radius: 999px;
-    transition: width 0.2s ease-out, background-color 0.2s ease;
+    background: var(--mc-red);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+    border-radius: 0;
+    transition: width 0.14s steps(8, end);
 }
 
 #armor-fill {
     width: 0%;
     height: 100%;
-    background: #3b82f6;
-    border-radius: 999px;
-    transition: width 0.2s ease-out;
+    background: var(--mc-armor);
+    box-shadow: inset 0 2px 0 #ffffff, inset 0 -2px 0 #71717a;
+    border-radius: 0;
+    transition: width 0.14s steps(8, end);
 }
 
 #xp-fill {
     width: 0%;
     height: 100%;
-    background: #84cc16;
-    border-radius: 999px;
-    transition: width 0.2s ease-out;
+    background: var(--mc-xp);
+    box-shadow: inset 0 2px 0 #c8ff8c, inset 0 -2px 0 #3f8a00;
+    border-radius: 0;
+    transition: width 0.14s steps(8, end);
 }
 
 #health-text,
 #armor-text,
 #xp-text {
-    font-size: 0.76rem;
+    font-size: 0.82rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--mc-text-light);
     min-width: 44px;
     text-align: right;
+    text-shadow: 2px 2px 0 #000000;
+}
+
+#xp-text {
+    color: var(--mc-xp);
+    text-shadow: 2px 2px 0 #0d1f04, -1px -1px 0 #0d1f04;
 }
 
 /* ==========================================
-   LOADOUT HOTBAR (9 DESKTOP / 5 MOBILE)
+   HOTBAR (MINECRAFT DARK BAR + WHITE SELECTOR)
    ========================================== */
 #hotbar-wrapper {
     position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: max(14px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: stretch;
-    gap: 8px;
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-subtle);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    padding: 7px;
-    border-radius: 18px;
-    box-shadow: 0 16px 38px rgba(2, 6, 23, 0.55);
+    gap: 6px;
+    background: rgba(28, 28, 28, 0.88);
+    border: 2px solid #111111;
+    box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #141414, 0 6px 0 rgba(0, 0, 0, 0.45);
+    padding: 5px;
+    border-radius: 0;
     z-index: 30;
 }
 
 #hotbar-container {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
 }
 
 .hotbar-slot {
-    width: 60px;
-    height: 60px;
+    width: 58px;
+    height: 58px;
     flex-shrink: 0;
-    border-radius: 12px;
-    background: rgba(30, 41, 59, 0.48);
-    border: 1.5px solid transparent;
-    color: var(--text-primary);
+    border-radius: 0;
+    background: rgba(139, 139, 139, 0.82);
+    border: 2px solid #2b2b2b;
+    box-shadow: var(--mc-bevel-slot);
+    color: var(--mc-text-light);
     font-family: var(--font-main);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     padding: 4px;
     cursor: pointer;
     position: relative;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .hotbar-slot:hover {
-    background: rgba(51, 65, 85, 0.68);
-    transform: translateY(-2px);
+    background: rgba(162, 162, 162, 0.92);
 }
 
 .hotbar-slot.active {
-    background: var(--accent-blue-tint);
-    border-color: #60a5fa;
-    box-shadow: 0 6px 16px rgba(2, 6, 23, 0.55);
-    transform: translateY(-3px);
+    background: rgba(152, 152, 152, 0.96);
+    border-color: #ffffff;
+    outline: 3px solid #f0f0f0;
+    outline-offset: -1px;
+    box-shadow: 0 0 0 5px #141414, inset 2px 2px 0 #ffffff, inset -2px -2px 0 #555555;
+    z-index: 2;
 }
 
 .slot-num {
     position: absolute;
-    top: 3px;
-    left: 5px;
-    font-size: 0.7rem;
+    top: 2px;
+    left: 4px;
+    font-size: 0.72rem;
     font-weight: 700;
-    color: var(--text-muted);
+    color: #e5e5e5;
+    text-shadow: 1px 1px 0 #000000;
     font-variant-numeric: tabular-nums;
 }
 
 .hotbar-slot.active .slot-num {
-    color: #93c5fd;
+    color: var(--mc-yellow);
 }
 
 .block-preview {
@@ -801,9 +877,10 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .block-name {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: var(--text-secondary);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 1px 1px 0 #000000;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -811,61 +888,59 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .hotbar-slot.active .block-name {
-    color: var(--text-primary);
+    color: var(--mc-gold);
 }
 
 .hotbar-slot.empty-slot {
-    opacity: 0.55;
-    border-color: rgba(148, 163, 184, 0.14);
+    opacity: 0.65;
 }
 
 .hotbar-slot .slot-count {
     position: absolute;
-    top: 3px;
-    right: 5px;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #fde047;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    top: 2px;
+    right: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #000000;
     font-variant-numeric: tabular-nums;
 }
 
 #open-block-picker-btn {
     flex-shrink: 0;
-    min-width: 62px;
-    border-radius: 12px;
-    background: var(--accent-blue);
-    border: 1px solid rgba(147, 197, 253, 0.35);
+    min-width: 60px;
+    border-radius: 0;
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
     color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    padding: 6px 10px;
+    gap: 3px;
+    padding: 4px 8px;
     cursor: pointer;
-    transition: background-color 0.16s ease, transform 0.16s ease;
 }
 
 #open-block-picker-btn:hover {
-    background: var(--accent-blue-hover);
-    transform: translateY(-1px);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
 /* ==========================================
-   MODALS & WORKBENCH MODE SWITCHER
+   MODALS (CLASSIC MINECRAFT #c6c6c6 STONE GUI)
    ========================================== */
 .modal-overlay {
     position: fixed;
     inset: 0;
     width: 100vw;
     height: 100dvh;
-    background: rgba(5, 8, 18, 0.78);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(12, 12, 12, 0.72);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -875,15 +950,16 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .modal-card {
     width: min(760px, 100%);
-    max-height: min(88dvh, 680px);
-    background: var(--surface-panel-strong);
-    border: 1px solid var(--border-subtle);
-    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.72);
-    border-radius: 18px;
-    padding: 20px;
+    max-height: min(88dvh, 690px);
+    background: var(--mc-gui-bg);
+    color: var(--mc-text-dark);
+    border: 3px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-panel), 0 12px 0 rgba(0, 0, 0, 0.48);
+    border-radius: 0;
+    padding: 18px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     overflow: hidden;
 }
 
@@ -897,26 +973,26 @@ body:not(.in-game) #mobile-minecart-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 0.75rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--accent-blue-tint);
-    border: 1px solid rgba(96, 165, 250, 0.45);
-    color: #bfdbfe;
+    padding: 3px 9px;
+    border-radius: 0;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.25);
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow-sm);
     font-variant-numeric: tabular-nums;
 }
 
 .station-badge.emerald {
-    background: rgba(4, 120, 87, 0.28);
-    border-color: rgba(52, 211, 153, 0.48);
-    color: #a7f3d0;
+    background: var(--mc-green);
+    color: #ffffff;
 }
 
 .station-badge.violet {
-    background: rgba(109, 40, 217, 0.26);
-    border-color: rgba(192, 132, 252, 0.45);
-    color: #e9d5ff;
+    background: var(--mc-enchant);
+    color: #f3e8ff;
 }
 
 .modal-header {
@@ -924,8 +1000,9 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    border-bottom: 1px solid var(--border-subtle);
-    padding-bottom: 12px;
+    border-bottom: 2px solid #8b8b8b;
+    box-shadow: 0 2px 0 #ededed;
+    padding-bottom: 10px;
     flex-shrink: 0;
 }
 
@@ -942,77 +1019,86 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
-    background: var(--accent-blue-tint);
-    color: #93c5fd;
+    border-radius: 0;
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: #ffffff;
 }
 
 .header-icon.enchant-accent {
-    background: rgba(109, 40, 217, 0.28);
-    color: #d8b4fe;
+    background: var(--mc-enchant);
+    color: #f3e8ff;
 }
 
 .modal-header h2 {
     font-family: var(--font-display);
-    font-size: 1.18rem;
+    font-size: 1.05rem;
     font-weight: 700;
     margin: 0;
-    color: var(--text-primary);
+    color: var(--mc-text-dark);
 }
 
 .workbench-mode-switch {
     display: inline-flex;
     align-items: center;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
+    background: #3a3a3a;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 #1c1c1c;
+    border-radius: 0;
     padding: 3px;
-    margin-left: 6px;
+    gap: 3px;
+    margin-left: 4px;
 }
 
 .mode-switch-btn {
     font-family: var(--font-main);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: var(--text-secondary);
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
     background: transparent;
-    border: none;
-    border-radius: 7px;
-    padding: 5px 12px;
+    border: 2px solid transparent;
+    border-radius: 0;
+    padding: 4px 12px;
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .mode-switch-btn:hover {
-    color: var(--text-primary);
+    color: var(--mc-gold);
+    background: #555555;
 }
 
 .mode-switch-btn.active {
-    background: var(--accent-blue);
+    background: var(--mc-green);
+    border-color: var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
     color: #ffffff;
 }
 
 .mode-switch-btn.enchant-active {
-    background: var(--accent-violet);
+    background: var(--mc-enchant);
+    border-color: var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
     color: #ffffff;
 }
 
 .close-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
+    width: 34px;
+    height: 34px;
+    border-radius: 0;
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .close-btn:hover {
-    background: var(--accent-danger);
+    background: var(--mc-danger-hover);
     color: #ffffff;
 }
 
@@ -1027,66 +1113,84 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .filter-tab {
     font-family: var(--font-main);
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: rgba(30, 41, 59, 0.6);
-    border: 1px solid var(--border-subtle);
-    padding: 7px 13px;
-    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    padding: 6px 12px;
+    border-radius: 0;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .filter-tab:hover {
-    background: rgba(51, 65, 85, 0.8);
-    color: var(--text-primary);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
 .filter-tab.active {
-    background: var(--accent-blue);
-    border-color: rgba(147, 197, 253, 0.45);
+    background: var(--mc-green);
     color: #ffffff;
 }
 
 .picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 10px;
+    gap: 8px;
     overflow-y: auto;
-    padding: 2px;
+    padding: 6px;
+    background: var(--mc-gui-tray);
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
 }
 
 .picker-tile {
-    min-height: 74px;
-    border-radius: 12px;
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-subtle);
-    color: var(--text-primary);
+    min-height: 76px;
+    border-radius: 0;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    padding: 10px 8px;
+    padding: 8px 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .picker-tile:hover {
-    background: rgba(30, 41, 59, 0.85);
-    border-color: var(--border-strong);
-    transform: translateY(-2px);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
 .picker-tile.active {
-    background: var(--accent-blue-tint);
-    border-color: #60a5fa;
+    background: var(--mc-moss);
+    outline: 2px solid var(--mc-yellow);
+    outline-offset: -4px;
+}
+
+.picker-tile-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--mc-text-light);
+    text-align: center;
+    line-height: 1.2;
+}
+
+.picker-tile-key {
+    font-size: 0.7rem;
+    color: var(--mc-gold);
+    font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================
@@ -1116,9 +1220,12 @@ body:not(.in-game) #mobile-minecart-btn {
 .characters-toggle-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 10px;
+    gap: 8px;
     overflow-y: auto;
-    padding: 2px;
+    padding: 8px;
+    background: var(--mc-gui-tray);
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -1126,30 +1233,28 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .character-toggle-card {
     width: 100%;
-    border-radius: 12px;
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-subtle);
-    color: var(--text-primary);
+    border-radius: 0;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    padding: 10px 12px;
+    padding: 9px 11px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     text-align: left;
     cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .character-toggle-card:hover {
-    background: rgba(30, 41, 59, 0.85);
-    border-color: var(--border-strong);
-    transform: translateY(-1px);
+    background: var(--mc-card-hover);
 }
 
 .character-toggle-card.is-on {
-    background: rgba(4, 120, 87, 0.18);
-    border-color: rgba(52, 211, 153, 0.52);
+    background: var(--mc-moss);
 }
 
 .char-card-left {
@@ -1160,12 +1265,12 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .char-swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 0;
     flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    box-shadow: 0 2px 6px rgba(2, 6, 23, 0.45);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .char-meta {
@@ -1176,64 +1281,50 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .char-name {
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .char-role {
-    font-size: 0.72rem;
-    color: var(--text-muted);
+    font-size: 0.74rem;
+    color: var(--mc-text-secondary);
 }
 
 .toggle-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
+    padding: 3px 9px;
+    border-radius: 0;
     font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     flex-shrink: 0;
-    background: rgba(30, 41, 59, 0.88);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-muted);
+    background: #2f2f2f;
+    border: 2px solid var(--mc-border-black);
+    color: #d4d4d4;
 }
 
 .toggle-pill::before {
     content: '';
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #64748b;
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    background: #737373;
+    border: 1px solid #111111;
 }
 
 .character-toggle-card.is-on .toggle-pill {
-    background: rgba(4, 120, 87, 0.35);
-    border-color: rgba(52, 211, 153, 0.58);
-    color: #a7f3d0;
+    background: #1f4b15;
+    color: var(--mc-xp);
 }
 
 .character-toggle-card.is-on .toggle-pill::before {
-    background: #34d399;
-}
-
-.picker-tile-name {
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    text-align: center;
-    line-height: 1.2;
-}
-
-.picker-tile-key {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
+    background: var(--mc-xp);
 }
 
 /* ==========================================
@@ -1242,7 +1333,7 @@ body:not(.in-game) #mobile-minecart-btn {
 .inventory-content {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     overflow-y: auto;
     padding-right: 2px;
     touch-action: pan-y;
@@ -1256,37 +1347,38 @@ body:not(.in-game) #mobile-minecart-btn {
 .craft-grid-panel,
 .craft-book-panel,
 .enchant-panel {
-    background: rgba(15, 23, 42, 0.58);
-    border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 14px;
+    background: var(--mc-gui-tray);
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
+    border-radius: 0;
+    padding: 12px;
 }
 
 .panel-subtitle {
     margin: 0 0 10px 0;
     font-family: var(--font-display);
-    font-size: 0.95rem;
+    font-size: 0.84rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--mc-text-dark);
 }
 
 .panel-desc {
-    margin: -4px 0 12px 0;
-    font-size: 0.8rem;
-    line-height: 1.45;
-    color: var(--text-secondary);
+    margin: -4px 0 10px 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--mc-text-muted-dark);
 }
 
 .player-and-bag-section {
     display: flex;
-    gap: 14px;
+    gap: 12px;
 }
 
 .equipment-section {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .bag-section {
@@ -1297,18 +1389,20 @@ body:not(.in-game) #mobile-minecart-btn {
     display: flex;
     align-items: center;
     gap: 12px;
-    background: var(--surface-slot);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
+    background: #1f1f1f;
+    border: 2px solid #000000;
+    box-shadow: inset 2px 2px 0 #111111, inset -2px -2px 0 #4a4a4a;
+    border-radius: 0;
     padding: 10px 12px;
     font-variant-numeric: tabular-nums;
 }
 
 .player-silhouette {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: rgba(59, 130, 246, 0.15);
+    width: 42px;
+    height: 42px;
+    border-radius: 0;
+    background: #3a3a3a;
+    border: 2px solid #000000;
     color: #93c5fd;
     display: flex;
     align-items: center;
@@ -1318,44 +1412,44 @@ body:not(.in-game) #mobile-minecart-btn {
 .armor-stats {
     font-size: 0.84rem;
     line-height: 1.5;
-    font-weight: 600;
-    color: var(--text-primary);
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
 }
 
 .armor-slots-container {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    gap: 6px;
 }
 
 .armor-slot {
     aspect-ratio: 1;
-    background: var(--surface-slot);
-    border: 1.5px dashed var(--border-strong);
-    border-radius: 10px;
-    color: var(--text-muted);
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+    border-radius: 0;
+    color: #4a4a4a;
     display: flex;
     justify-content: center;
     align-items: center;
     position: relative;
     cursor: pointer;
     padding: 0;
-    transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .armor-slot:hover {
-    background: rgba(30, 41, 59, 0.8);
-    border-color: #60a5fa;
+    background: #a4a4a4;
+    border-color: var(--mc-border-black);
 }
 
 .armor-slot.enchanted-item {
-    border-style: solid;
-    border-color: var(--accent-violet-border);
-    background: rgba(76, 29, 149, 0.32);
+    border-color: #d8b4fe;
+    background: #5b3782;
 }
 
 .slot-placeholder {
-    opacity: 0.45;
+    opacity: 0.55;
     display: flex;
 }
 
@@ -1370,53 +1464,57 @@ body:not(.in-game) #mobile-minecart-btn {
 .inventory-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
+    gap: 5px;
 }
 
 .inv-slot {
     aspect-ratio: 1;
     min-height: 48px;
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-subtle);
-    border-radius: 10px;
-    color: var(--text-primary);
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+    border-radius: 0;
+    color: #ffffff;
     display: flex;
     justify-content: center;
     align-items: center;
     position: relative;
     cursor: pointer;
     padding: 4px;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .inv-slot:hover {
-    border-color: var(--border-strong);
-    background: rgba(30, 41, 59, 0.78);
-    transform: translateY(-1px);
+    background: #a8a8a8;
+    border-color: var(--mc-border-black);
 }
 
 .inv-slot.selected {
-    border-color: #fbbf24;
-    background: rgba(245, 158, 11, 0.16);
+    background: #b5a64a;
+    border-color: var(--mc-yellow);
+    outline: 2px solid #111111;
+    z-index: 2;
 }
 
 .inv-slot.rare-item {
-    border-color: rgba(56, 189, 248, 0.45);
+    background: #5e7f91;
+    border-color: #7dd3fc;
 }
 
 .inv-slot.enchanted-item {
-    border-color: var(--accent-violet-border);
-    background: linear-gradient(145deg, rgba(88, 28, 135, 0.42), rgba(15, 23, 42, 0.75));
+    border-color: #d8b4fe;
+    background: #5b3782;
+    box-shadow: inset 2px 2px 0 #3a1f56, inset -2px -2px 0 #a875e0;
 }
 
 .enchant-glint-dot {
     position: absolute;
-    top: 4px;
-    left: 5px;
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: #c084fc;
+    top: 3px;
+    left: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    background: #e879f9;
+    border: 1px solid #111111;
 }
 
 .item-visual {
@@ -1427,15 +1525,15 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .item-count {
     position: absolute;
-    bottom: 3px;
-    right: 5px;
-    font-size: 0.7rem;
+    bottom: 2px;
+    right: 4px;
+    font-size: 0.78rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-    background: rgba(2, 6, 23, 0.82);
-    padding: 1px 4px;
-    border-radius: 4px;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #000000, -1px -1px 0 #000000;
+    background: transparent;
+    padding: 0;
 }
 
 .modal-footer {
@@ -1444,14 +1542,16 @@ body:not(.in-game) #mobile-minecart-btn {
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    border-top: 1px solid var(--border-subtle);
-    padding-top: 12px;
+    border-top: 2px solid #8b8b8b;
+    box-shadow: inset 0 2px 0 #ededed;
+    padding-top: 10px;
     flex-shrink: 0;
 }
 
 .info-tip {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--mc-text-dark);
     line-height: 1.4;
     flex: 1;
     min-width: 200px;
@@ -1468,56 +1568,56 @@ body:not(.in-game) #mobile-minecart-btn {
 .heal-btn,
 .enchant-btn {
     font-family: var(--font-main);
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     font-weight: 700;
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 9px 15px;
-    border-radius: 10px;
+    text-shadow: var(--mc-text-shadow-sm);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    padding: 9px 14px;
+    border-radius: 0;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    transition: background-color 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
 }
 
 .primary-btn {
-    background: var(--accent-blue);
+    background: var(--mc-blue);
 }
 
 .primary-btn:hover:not(:disabled) {
-    background: var(--accent-blue-hover);
-    transform: translateY(-1px);
+    background: var(--mc-blue-hover);
+    color: var(--mc-gold);
 }
 
 .heal-btn {
-    background: var(--accent-emerald);
+    background: var(--mc-green);
 }
 
 .heal-btn:hover:not(:disabled) {
-    background: var(--accent-emerald-hover);
-    transform: translateY(-1px);
+    background: var(--mc-green-hover);
+    color: var(--mc-gold);
 }
 
 .enchant-btn {
-    background: var(--accent-violet);
-    border-color: rgba(216, 180, 254, 0.4);
+    background: var(--mc-enchant);
 }
 
 .enchant-btn:hover:not(:disabled) {
-    background: var(--accent-violet-hover);
-    transform: translateY(-1px);
+    background: var(--mc-enchant-hover);
+    color: var(--mc-gold);
 }
 
 .primary-btn:disabled,
 .heal-btn:disabled,
 .enchant-btn:disabled {
-    background: rgba(51, 65, 85, 0.55);
-    border-color: var(--border-subtle);
-    color: var(--text-secondary);
+    background: #6a6a6a;
+    color: #b8b8b8;
+    text-shadow: 1px 1px 0 #333333;
     cursor: not-allowed;
-    opacity: 0.72;
+    opacity: 0.85;
 }
 
 .full-width-btn {
@@ -1528,7 +1628,7 @@ body:not(.in-game) #mobile-minecart-btn {
 .crafting-columns {
     display: grid;
     grid-template-columns: 318px 1fr;
-    gap: 14px;
+    gap: 12px;
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -1538,7 +1638,7 @@ body:not(.in-game) #mobile-minecart-btn {
 .craft-book-panel {
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 10px;
     min-height: 0;
     overflow: hidden;
 }
@@ -1563,27 +1663,27 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .ghost-mini-btn {
     font-family: var(--font-main);
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid var(--border-subtle);
-    border-radius: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    border-radius: 0;
     padding: 5px 10px;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .ghost-mini-btn:hover {
-    background: rgba(51, 65, 85, 0.9);
-    color: var(--text-primary);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
 .ghost-mini-btn.active-toggle {
-    background: var(--accent-blue-tint);
-    border-color: rgba(96, 165, 250, 0.55);
-    color: #bfdbfe;
+    background: var(--mc-blue);
+    color: var(--mc-yellow);
 }
 
 .mobile-workbench-tabs {
@@ -1593,28 +1693,27 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .mobile-wb-tab {
     font-family: var(--font-main);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: var(--text-secondary);
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    border-radius: 0;
     padding: 7px 10px;
     cursor: pointer;
     text-align: center;
     white-space: nowrap;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .mobile-wb-tab.active {
-    background: var(--accent-blue);
-    border-color: rgba(96, 165, 250, 0.8);
+    background: var(--mc-green);
     color: #ffffff;
 }
 
 .mobile-wb-tab.enchant-tab.active {
-    background: var(--accent-violet);
-    border-color: rgba(192, 132, 252, 0.8);
+    background: var(--mc-enchant);
     color: #ffffff;
 }
 
@@ -1624,14 +1723,15 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: center;
     gap: 12px;
     padding: 12px 10px;
-    border-radius: 12px;
-    background: rgba(7, 11, 20, 0.6);
-    border: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: #9f9f9f;
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
 }
 
 .craft-matrix {
     display: grid;
-    gap: 6px;
+    gap: 4px;
 }
 
 .craft-matrix.grid-2x2 {
@@ -1644,31 +1744,29 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .craft-cell {
     aspect-ratio: 1;
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-strong);
-    border-radius: 9px;
-    color: var(--text-primary);
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+    border-radius: 0;
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
     cursor: pointer;
     padding: 0;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .craft-cell:hover {
-    background: rgba(30, 41, 59, 0.85);
-    border-color: #60a5fa;
+    background: #a8a8a8;
 }
 
 .craft-cell.filled {
-    background: rgba(30, 41, 59, 0.75);
-    border-color: rgba(147, 197, 253, 0.5);
+    background: #777777;
 }
 
 .craft-arrow-box {
-    color: var(--text-muted);
+    color: var(--mc-text-dark);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1678,33 +1776,32 @@ body:not(.in-game) #mobile-minecart-btn {
     width: 64px;
     height: 64px;
     flex-shrink: 0;
-    border-radius: 12px;
-    background: var(--surface-slot);
-    border: 2px dashed var(--border-strong);
-    color: var(--text-primary);
+    border-radius: 0;
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
     cursor: pointer;
     padding: 0;
-    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
 }
 
 .craft-output-slot.ready {
-    border-style: solid;
-    border-color: #34d399;
-    background: rgba(6, 78, 59, 0.42);
+    background: var(--mc-moss);
+    border-color: var(--mc-yellow);
+    box-shadow: inset 2px 2px 0 #4ca233, inset -2px -2px 0 #1f4b15;
 }
 
 .craft-output-slot.ready:hover {
-    transform: translateY(-1px);
-    background: rgba(4, 120, 87, 0.52);
+    background: var(--mc-green-hover);
 }
 
 .craft-output-slot:disabled {
     cursor: default;
-    opacity: 0.7;
+    opacity: 0.8;
 }
 
 .craft-action-row {
@@ -1720,7 +1817,7 @@ body:not(.in-game) #mobile-minecart-btn {
     overflow-y: auto;
     min-height: 0;
     max-height: 150px;
-    padding: 2px;
+    padding: 4px;
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -1728,28 +1825,30 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .palette-chip {
     font-family: var(--font-main);
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-subtle);
-    border-radius: 9px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    border-radius: 0;
     padding: 5px 8px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .palette-chip:hover {
-    background: rgba(30, 41, 59, 0.85);
+    background: var(--mc-btn-hover);
 }
 
 .palette-chip.selected {
-    border-color: #60a5fa;
-    background: var(--accent-blue-tint);
+    background: var(--mc-blue);
+    outline: 2px solid var(--mc-yellow);
+    outline-offset: -3px;
 }
 
 .recipe-title-row {
@@ -1765,26 +1864,26 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .recipe-grid-tag {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 700;
     padding: 2px 6px;
-    border-radius: 6px;
-    background: rgba(30, 41, 59, 0.9);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
+    border-radius: 0;
+    background: #2f2f2f;
+    border: 1px solid var(--mc-border-black);
+    color: var(--mc-gold);
     font-variant-numeric: tabular-nums;
 }
 
 .recipe-grid-tag.locked {
-    border-color: rgba(251, 113, 133, 0.45);
-    color: #fecdd3;
+    background: #6f1f1f;
+    color: #fecaca;
 }
 
 .crafting-toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
     flex-shrink: 0;
 }
@@ -1793,15 +1892,15 @@ body:not(.in-game) #mobile-minecart-btn {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--mc-text-dark);
     cursor: pointer;
     white-space: nowrap;
 }
 
 .ready-toggle input {
-    accent-color: var(--accent-blue);
+    accent-color: var(--mc-green);
     width: 16px;
     height: 16px;
     cursor: pointer;
@@ -1810,12 +1909,13 @@ body:not(.in-game) #mobile-minecart-btn {
 .materials-summary-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     overflow-x: auto;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: rgba(7, 11, 20, 0.6);
-    border: 1px solid var(--border-subtle);
+    padding: 8px;
+    border-radius: 0;
+    background: var(--mc-gui-tray);
+    border: 2px solid #555555;
+    box-shadow: var(--mc-bevel-tray);
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
 }
@@ -1825,23 +1925,25 @@ body:not(.in-game) #mobile-minecart-btn {
     align-items: center;
     gap: 6px;
     padding: 4px 9px;
-    border-radius: 8px;
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid var(--border-subtle);
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--text-secondary);
+    border-radius: 0;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.25);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
     white-space: nowrap;
 }
 
 .mat-chip strong {
-    color: var(--text-primary);
+    color: var(--mc-gold);
 }
 
 .recipes-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 12px;
+    gap: 8px;
     overflow-y: auto;
     padding: 2px;
     touch-action: pan-y;
@@ -1850,25 +1952,27 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .recipe-card {
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 14px;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    border-radius: 0;
+    padding: 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 12px;
-    transition: border-color 0.16s ease, transform 0.16s ease;
+    gap: 10px;
 }
 
 .recipe-card.craftable {
-    border-color: rgba(52, 211, 153, 0.45);
-    background: rgba(6, 46, 38, 0.36);
+    background: var(--mc-moss);
 }
 
 .recipe-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-strong);
+    background: var(--mc-card-hover);
+}
+
+.recipe-card.craftable:hover {
+    background: #3e7d2d;
 }
 
 .recipe-top {
@@ -1878,12 +1982,13 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .recipe-icon-box {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
-    border-radius: 10px;
-    background: var(--surface-slot);
-    border: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: var(--mc-slot-bg);
+    border: 2px solid #373737;
+    box-shadow: var(--mc-bevel-slot);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1894,34 +1999,37 @@ body:not(.in-game) #mobile-minecart-btn {
     position: absolute;
     bottom: -4px;
     right: -4px;
-    background: var(--accent-blue);
-    color: #ffffff;
-    font-size: 0.7rem;
+    background: #242424;
+    border: 1px solid #000000;
+    color: var(--mc-gold);
+    font-size: 0.72rem;
     font-weight: 700;
-    padding: 1px 5px;
-    border-radius: 999px;
+    padding: 0 5px;
+    border-radius: 0;
     font-variant-numeric: tabular-nums;
 }
 
 .recipe-title {
     font-family: var(--font-display);
-    font-size: 0.96rem;
+    font-size: 0.84rem;
     font-weight: 700;
-    color: var(--text-primary);
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
     margin: 0 0 3px 0;
 }
 
 .recipe-desc {
-    font-size: 0.76rem;
-    line-height: 1.4;
-    color: var(--text-secondary);
+    font-size: 0.78rem;
+    line-height: 1.38;
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
     margin: 0;
 }
 
 .recipe-ingredients {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1929,40 +2037,41 @@ body:not(.in-game) #mobile-minecart-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 8px;
-    border-radius: 6px;
+    padding: 2px 7px;
+    border-radius: 0;
     font-size: 0.72rem;
-    font-weight: 600;
-    background: rgba(30, 41, 59, 0.75);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
+    font-weight: 700;
+    background: #2f2f2f;
+    border: 1px solid #000000;
+    color: var(--mc-text-secondary);
 }
 
 .ing-pill.ok {
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #a7f3d0;
+    background: #1f4b15;
+    color: #b7ff7f;
 }
 
 .ing-pill.missing {
-    border-color: rgba(251, 113, 133, 0.4);
-    color: #fecdd3;
+    background: #6f1f1f;
+    color: #fecaca;
 }
 
 .empty-state-box {
     grid-column: 1 / -1;
-    padding: 28px 16px;
+    padding: 24px 16px;
     text-align: center;
-    color: var(--text-secondary);
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
     font-size: 0.88rem;
-    background: rgba(15, 23, 42, 0.5);
-    border: 1px dashed var(--border-subtle);
-    border-radius: 12px;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    border-radius: 0;
 }
 
 .enchant-columns {
     display: grid;
     grid-template-columns: 1.15fr 1fr;
-    gap: 14px;
+    gap: 12px;
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -1983,17 +2092,19 @@ body:not(.in-game) #mobile-minecart-btn {
 .enchant-offers-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
 }
 
 .enchant-offer-btn {
     width: 100%;
     font-family: var(--font-main);
-    background: rgba(15, 23, 42, 0.85);
-    border: 1.5px solid rgba(192, 132, 252, 0.4);
-    border-radius: 11px;
+    background: var(--mc-parchment);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 rgba(255, 240, 200, 0.32), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+    border-radius: 0;
     padding: 9px 12px;
-    color: var(--text-primary);
+    color: #fff6d6;
+    text-shadow: var(--mc-text-shadow-sm);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2001,19 +2112,16 @@ body:not(.in-game) #mobile-minecart-btn {
     cursor: pointer;
     text-align: left;
     font-variant-numeric: tabular-nums;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .enchant-offer-btn:hover:not(:disabled) {
-    background: rgba(109, 40, 217, 0.34);
-    border-color: #c084fc;
-    transform: translateY(-1px);
+    background: var(--mc-parchment-hover);
+    color: var(--mc-yellow);
 }
 
 .enchant-offer-btn:disabled {
-    background: rgba(15, 23, 42, 0.5);
-    border-color: var(--border-subtle);
-    color: var(--text-muted);
+    background: #5c5347;
+    color: #bfb5a4;
     cursor: not-allowed;
 }
 
@@ -2028,11 +2136,11 @@ body:not(.in-game) #mobile-minecart-btn {
     width: 28px;
     height: 28px;
     flex-shrink: 0;
-    border-radius: 8px;
-    background: rgba(109, 40, 217, 0.35);
-    border: 1px solid rgba(192, 132, 252, 0.45);
-    color: #e9d5ff;
-    font-size: 0.76rem;
+    border-radius: 0;
+    background: #3d2c52;
+    border: 2px solid #111111;
+    color: var(--mc-yellow);
+    font-size: 0.78rem;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -2040,14 +2148,14 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .offer-clue-text {
-    font-size: 0.83rem;
+    font-size: 0.86rem;
     font-weight: 700;
-    color: #f3e8ff;
+    color: #fff6d6;
 }
 
 .offer-sub-text {
-    font-size: 0.72rem;
-    color: var(--text-secondary);
+    font-size: 0.74rem;
+    color: #e5d8b8;
 }
 
 .offer-cost-meta {
@@ -2056,39 +2164,41 @@ body:not(.in-game) #mobile-minecart-btn {
     align-items: flex-end;
     gap: 2px;
     flex-shrink: 0;
-    font-size: 0.73rem;
+    font-size: 0.78rem;
     font-weight: 700;
 }
 
 .offer-req-ok {
-    color: #bef264;
+    color: var(--mc-xp);
 }
 
 .offer-req-low {
-    color: #fda4af;
+    color: #fca5a5;
 }
 
 .anvil-preview-box {
     padding: 10px 12px;
-    border-radius: 10px;
-    background: rgba(7, 11, 20, 0.65);
-    border: 1px solid var(--border-subtle);
-    font-size: 0.78rem;
+    border-radius: 0;
+    background: #3a3a3a;
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #1f1f1f, inset -2px -2px 0 #595959;
+    font-size: 0.82rem;
     line-height: 1.45;
-    color: var(--text-secondary);
+    color: var(--mc-text-secondary);
+    text-shadow: var(--mc-text-shadow-sm);
     font-variant-numeric: tabular-nums;
 }
 
 .anvil-preview-box.ready {
-    border-color: rgba(192, 132, 252, 0.55);
-    background: rgba(76, 29, 149, 0.26);
-    color: var(--text-primary);
+    background: #462a68;
+    border-color: #d8b4fe;
+    color: #ffffff;
 }
 
 .anvil-preview-box.error {
-    border-color: rgba(251, 113, 133, 0.45);
-    background: rgba(136, 19, 55, 0.22);
-    color: #fecdd3;
+    background: #6f1f1f;
+    border-color: #fca5a5;
+    color: #ffe4e6;
 }
 
 .infuse-step {
@@ -2098,15 +2208,15 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .step-label {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    color: var(--text-secondary);
+    color: var(--mc-text-dark);
 }
 
 .selectable-chip-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     max-height: 150px;
     overflow-y: auto;
     touch-action: pan-y;
@@ -2120,24 +2230,27 @@ body:not(.in-game) #mobile-minecart-btn {
     justify-content: space-between;
     gap: 8px;
     padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--surface-slot);
-    border: 1.5px solid var(--border-subtle);
-    color: var(--text-primary);
+    border-radius: 0;
+    background: var(--mc-card-dark);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 600;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .select-item-row:hover {
-    background: rgba(30, 41, 59, 0.85);
+    background: var(--mc-btn-hover);
 }
 
 .select-item-row.selected {
-    border-color: #c084fc;
-    background: rgba(109, 40, 217, 0.28);
+    background: var(--mc-enchant);
+    outline: 2px solid var(--mc-yellow);
+    outline-offset: -3px;
 }
 
 .select-item-left {
@@ -2148,12 +2261,12 @@ body:not(.in-game) #mobile-minecart-btn {
 }
 
 .select-item-sub {
-    font-size: 0.7rem;
-    color: #d8b4fe;
+    font-size: 0.74rem;
+    color: #f0abfc;
 }
 
 /* ==========================================
-   ORIENTATION PROMPT & MOBILE THUMB ARC
+   ORIENTATION PROMPT & MCPE SQUARE MOBILE CONTROLS
    ========================================== */
 #orientation-warning {
     display: none;
@@ -2161,8 +2274,8 @@ body:not(.in-game) #mobile-minecart-btn {
     inset: 0;
     width: 100vw;
     height: 100dvh;
-    background: var(--surface-base);
-    color: var(--text-primary);
+    background: var(--mc-bg-dirt);
+    color: var(--mc-text-light);
     z-index: 99999;
     flex-direction: column;
     justify-content: center;
@@ -2173,29 +2286,34 @@ body:not(.in-game) #mobile-minecart-btn {
 
 .warning-content {
     max-width: 380px;
+    background: #3a3a3a;
+    border: 3px solid var(--mc-border-black);
+    box-shadow: inset 3px 3px 0 #666666, inset -3px -3px 0 #1e1e1e;
+    padding: 24px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
 }
 
 .warning-content h2 {
     font-family: var(--font-display);
-    font-size: 1.65rem;
-    font-weight: 800;
+    font-size: 1.3rem;
+    font-weight: 700;
     margin: 0;
-    color: var(--text-primary);
+    color: var(--mc-gold);
+    text-shadow: var(--mc-text-shadow);
 }
 
 .warning-content p {
-    font-size: 0.95rem;
-    color: var(--text-secondary);
+    font-size: 0.92rem;
+    color: var(--mc-text-secondary);
     line-height: 1.5;
     margin: 0;
 }
 
 .rotate-device-icon {
-    color: #60a5fa;
+    color: var(--mc-yellow);
     animation: rotatePhone 2.6s ease-in-out infinite;
 }
 
@@ -2220,11 +2338,10 @@ body:not(.in-game) #mobile-minecart-btn {
 #mobile-joystick-base {
     width: 100%;
     height: 100%;
-    border-radius: 50%;
-    background: rgba(15, 23, 42, 0.68);
-    border: 2px solid var(--border-strong);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    border-radius: 2px;
+    background: rgba(36, 36, 36, 0.72);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.25), inset -2px -2px 0 rgba(0, 0, 0, 0.55);
     position: relative;
     display: flex;
     justify-content: center;
@@ -2234,14 +2351,14 @@ body:not(.in-game) #mobile-minecart-btn {
 #mobile-joystick-handle {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
-    background: var(--accent-blue);
-    border: 2px solid rgba(191, 219, 254, 0.55);
-    box-shadow: 0 4px 12px rgba(2, 6, 23, 0.5);
+    border-radius: 2px;
+    background: rgba(115, 115, 115, 0.92);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
     position: absolute;
 }
 
-/* Ergonomic 4-Button Right Thumb Arc */
+/* Ergonomic 4-Button Right Thumb Arc (MCPE Square Stone Buttons) */
 #mobile-actions-container {
     display: none;
     position: fixed;
@@ -2258,71 +2375,61 @@ body:not(.in-game) #mobile-minecart-btn {
     position: absolute;
     width: 50px;
     height: 50px;
-    border-radius: 50%;
-    background: rgba(13, 19, 33, 0.82);
-    border: 1.5px solid var(--border-strong);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    color: var(--text-primary);
+    border-radius: 2px;
+    background: rgba(58, 58, 58, 0.82);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    color: var(--mc-text-light);
     display: flex;
     justify-content: center;
     align-items: center;
     cursor: pointer;
-    box-shadow: 0 8px 18px rgba(2, 6, 23, 0.5);
     touch-action: manipulation;
-    transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .mobile-arc-btn:active,
 .mobile-arc-btn.active {
-    transform: scale(0.92);
-    background: var(--accent-blue);
+    transform: scale(0.94);
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
 }
 
-/* Primary 64px button (Dig / Attack) under natural right thumb resting pad */
 #mobile-btn-primary {
     width: 64px;
     height: 64px;
     bottom: 2px;
     right: 62px;
-    background: rgba(29, 78, 216, 0.32);
-    border-color: rgba(96, 165, 250, 0.55);
+    background: rgba(74, 98, 150, 0.84);
 }
 
 #mobile-btn-primary.target-mob {
-    background: rgba(190, 18, 60, 0.42);
-    border-color: rgba(251, 113, 133, 0.7);
+    background: rgba(143, 42, 42, 0.9);
 }
 
-/* Jump button on outer right */
 #mobile-btn-jump {
     bottom: 6px;
     right: 2px;
 }
 
-/* Secondary Place / Interact button on upper-right arc */
 #mobile-btn-secondary {
     bottom: 68px;
     right: 12px;
 }
 
 #mobile-btn-secondary.target-interact {
-    background: rgba(4, 120, 87, 0.45);
-    border-color: rgba(110, 231, 183, 0.7);
+    background: rgba(60, 133, 39, 0.9);
 }
 
-/* Aux Bow / Plant Seed button on upper-left arc */
 #mobile-btn-aux {
     width: 48px;
     height: 48px;
     bottom: 72px;
     right: 80px;
-    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(107, 88, 64, 0.88);
 }
 
 #mobile-btn-aux.target-plant {
-    background: var(--accent-emerald);
-    border-color: rgba(110, 231, 183, 0.75);
+    background: var(--mc-green);
 }
 
 .mobile-cart-pill {
@@ -2334,24 +2441,22 @@ body:not(.in-game) #mobile-minecart-btn {
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 15px;
-    border-radius: 999px;
-    background: rgba(4, 120, 87, 0.92);
-    border: 1.5px solid rgba(110, 231, 183, 0.85);
-    color: #ecfdf5;
-    font-size: 0.82rem;
+    padding: 0 14px;
+    border-radius: 2px;
+    background: var(--mc-green);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised), 0 4px 0 rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    text-shadow: var(--mc-text-shadow-sm);
+    font-size: 0.84rem;
     font-weight: 700;
     cursor: pointer;
     touch-action: manipulation;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55);
 }
 
 .mobile-cart-pill.is-riding {
-    background: rgba(180, 83, 9, 0.92);
-    border-color: rgba(251, 191, 36, 0.88);
-    color: #fef3c7;
+    background: #9a5b13;
+    color: var(--mc-gold);
 }
 
 .mobile-cart-pill:active {
@@ -2385,7 +2490,6 @@ body.is-mobile #guide-panel {
         display: flex;
     }
 
-    /* Move HP & DEF status bars to Top-Left on Mobile */
     #status-bars-row {
         top: max(10px, env(safe-area-inset-top));
         left: max(12px, env(safe-area-inset-left));
@@ -2400,30 +2504,28 @@ body.is-mobile #guide-panel {
     #armor-bar-container,
     #xp-bar-container,
     #held-item-badge {
-        padding: 5px 10px;
+        padding: 4px 8px;
     }
 
     #health-bar {
         width: 72px;
-        height: 6px;
+        height: 9px;
     }
 
     #armor-bar,
     #xp-bar {
         width: 52px;
-        height: 6px;
+        height: 9px;
     }
 
-    /* Show 5 comfortable slots + [Blok] centered cleanly between Joystick and Thumb Arc */
     #hotbar-wrapper {
         bottom: max(10px, env(safe-area-inset-bottom));
-        padding: 5px;
-        gap: 5px;
-        border-radius: 14px;
+        padding: 4px;
+        gap: 4px;
     }
 
     #hotbar-container {
-        gap: 5px;
+        gap: 4px;
     }
 
     .hotbar-slot:nth-child(n + 6) {
@@ -2433,8 +2535,12 @@ body.is-mobile #guide-panel {
     .hotbar-slot {
         width: 48px;
         height: 48px;
-        border-radius: 10px;
         gap: 2px;
+    }
+
+    .hotbar-slot.active {
+        outline-width: 2px;
+        box-shadow: 0 0 0 4px #141414, inset 2px 2px 0 #ffffff, inset -2px -2px 0 #555555;
     }
 
     .block-preview {
@@ -2443,7 +2549,7 @@ body.is-mobile #guide-panel {
     }
 
     .block-name {
-        font-size: 0.69rem;
+        font-size: 0.68rem;
     }
 
     .slot-num {
@@ -2453,8 +2559,7 @@ body.is-mobile #guide-panel {
     #open-block-picker-btn {
         min-width: 52px;
         height: 48px;
-        border-radius: 10px;
-        padding: 4px 8px;
+        padding: 4px 6px;
         font-size: 0.7rem;
     }
 
@@ -2537,7 +2642,7 @@ body.is-mobile #guide-panel {
 
     .recipes-grid {
         grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-        gap: 9px;
+        gap: 8px;
     }
 }
 
@@ -2574,7 +2679,7 @@ body.is-mobile #guide-panel {
 
     .recipes-grid {
         grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-        gap: 9px;
+        gap: 8px;
     }
 
     .player-and-bag-section {
@@ -2609,8 +2714,8 @@ body.is-mobile #guide-panel {
 
 @media (max-height: 540px) {
     #overlay-container {
-        padding: 18px 20px;
-        gap: 14px;
+        padding: 16px 18px;
+        gap: 12px;
     }
 
     .overlay-subtitle {
@@ -2628,7 +2733,6 @@ body.is-mobile #guide-panel {
         max-height: 96dvh;
         padding: 10px 12px;
         gap: 7px;
-        border-radius: 14px;
     }
 
     .header-icon {
@@ -2637,8 +2741,8 @@ body.is-mobile #guide-panel {
     }
 
     .close-btn {
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
     }
 
     .mode-switch-btn {
@@ -2648,7 +2752,7 @@ body.is-mobile #guide-panel {
 
     .station-badge {
         font-size: 0.7rem;
-        padding: 3px 8px;
+        padding: 2px 8px;
     }
 
     #crafting-modal .modal-footer,
@@ -2659,13 +2763,13 @@ body.is-mobile #guide-panel {
     .craft-grid-panel,
     .craft-book-panel,
     .enchant-panel {
-        padding: 10px;
+        padding: 9px;
         gap: 7px;
     }
 
     .panel-subtitle {
         margin-bottom: 4px;
-        font-size: 0.84rem;
+        font-size: 0.78rem;
     }
 
     .craft-panel-head .panel-subtitle {
@@ -2679,12 +2783,12 @@ body.is-mobile #guide-panel {
     }
 
     .filter-tab {
-        padding: 5px 10px;
-        font-size: 0.73rem;
+        padding: 4px 9px;
+        font-size: 0.74rem;
     }
 
     .step-label {
-        font-size: 0.72rem;
+        font-size: 0.74rem;
     }
 
     .infuse-step {
@@ -2725,7 +2829,7 @@ body.is-mobile #guide-panel {
     }
 
     .recipe-card {
-        padding: 10px;
+        padding: 9px;
         gap: 8px;
     }
 
@@ -2734,14 +2838,14 @@ body.is-mobile #guide-panel {
     }
 
     .materials-summary-bar {
-        padding: 5px 8px;
-        gap: 6px;
+        padding: 5px 7px;
+        gap: 5px;
         touch-action: pan-x;
     }
 
     .mat-chip {
         padding: 3px 7px;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
     }
 
     .selectable-chip-list {
@@ -2775,12 +2879,12 @@ body.is-mobile #guide-panel {
     }
 
     .character-toggle-card {
-        padding: 8px 10px;
+        padding: 7px 9px;
     }
 
     .characters-toggle-grid {
         grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-        gap: 7px;
+        gap: 6px;
     }
 }
 

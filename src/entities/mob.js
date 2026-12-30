@@ -484,7 +484,7 @@ export class Mob {
         const hitY = this.checkCollisions(nextPos, this.velocity.y <= 0);
         if (hitY) {
             if (this.velocity.y < 0) {
-                nextPos.y = hitY.y + 0.5;
+                nextPos.y = hitY.topY ?? (hitY.y + 0.5);
                 this.isGrounded = true;
             } else if (this.velocity.y > 0) {
                 nextPos.y = hitY.y - 0.5 - this.height;
@@ -1632,6 +1632,105 @@ export class Snowball {
     }
 }
 
+export class ElectricBolt {
+    constructor(startPos, endPos, scene, options = {}) {
+        this.scene = scene;
+        this.isElectric = true;
+        this.color = options.color ?? 0xfde047;
+        this.life = options.duration ?? 0.26;
+        this.maxLife = this.life;
+        this.disposables = [];
+        this.mesh = new THREE.Group();
+
+        const segments = options.segments ?? 6;
+        const thickness = options.thickness ?? 0.09;
+        const jitter = options.jitter ?? 0.32;
+
+        const dir = endPos.clone().sub(startPos);
+        const up = new THREE.Vector3(0, 1, 0);
+        const points = [];
+        for (let i = 0; i <= segments; i++) {
+            const t = i / segments;
+            const pt = startPos.clone().addScaledVector(dir, t);
+            if (i > 0 && i < segments) {
+                pt.x += (Math.random() - 0.5) * jitter * 2;
+                pt.y += (Math.random() - 0.5) * jitter * 1.1;
+                pt.z += (Math.random() - 0.5) * jitter * 2;
+            }
+            points.push(pt);
+        }
+
+        const outerMat = new THREE.MeshBasicMaterial({
+            color: this.color,
+            transparent: true,
+            opacity: 0.92
+        });
+        const coreMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.95
+        });
+        this.disposables.push(outerMat, coreMat);
+
+        for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i];
+            const b = points[i + 1];
+            const segVec = b.clone().sub(a);
+            const segLen = Math.max(0.05, segVec.length());
+            const segDir = segVec.clone().normalize();
+            const mid = a.clone().addScaledVector(segVec, 0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(up, segDir);
+
+            const outerGeo = new THREE.BoxGeometry(thickness, segLen, thickness);
+            const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+            outerMesh.position.copy(mid);
+            outerMesh.quaternion.copy(quat);
+            this.mesh.add(outerMesh);
+            this.disposables.push(outerGeo);
+
+            const coreGeo = new THREE.BoxGeometry(thickness * 0.48, segLen, thickness * 0.48);
+            const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            coreMesh.position.copy(mid);
+            coreMesh.quaternion.copy(quat);
+            this.mesh.add(coreMesh);
+            this.disposables.push(coreGeo);
+        }
+
+        const flashSize = segments >= 8 ? 0.42 : 0.26;
+        const flashGeo = new THREE.BoxGeometry(flashSize, flashSize, flashSize);
+        const flashMesh = new THREE.Mesh(flashGeo, outerMat);
+        flashMesh.position.copy(endPos);
+        this.mesh.add(flashMesh);
+        this.disposables.push(flashGeo);
+
+        this.scene.add(this.mesh);
+    }
+
+    update(dt) {
+        this.life -= dt;
+        if (this.life <= 0) {
+            this.destroy();
+            return false;
+        }
+        const ratio = Math.max(0, this.life / this.maxLife);
+        const flicker = 0.7 + 0.3 * Math.sin(this.life * 90);
+        this.mesh.traverse(child => {
+            if (child.isMesh && child.material) {
+                child.material.opacity = Math.min(1, Math.max(0, ratio * flicker * 1.15));
+            }
+        });
+        return true;
+    }
+
+    destroy() {
+        this.scene.remove(this.mesh);
+        for (const item of this.disposables) {
+            item?.dispose?.();
+        }
+        this.disposables = [];
+    }
+}
+
 // Base class for cute passive animals
 export class Animal extends Mob {
     constructor(type, x, y, z, scene, world, game, healAmount) {
@@ -2510,7 +2609,7 @@ export class Minecart extends Mob {
             const hitY = this.checkCollisions(nextPos, this.velocity.y <= 0);
             if (hitY) {
                 if (this.velocity.y < 0) {
-                    nextPos.y = hitY.y + 0.5;
+                    nextPos.y = hitY.topY ?? (hitY.y + 0.5);
                     this.isGrounded = true;
                 } else {
                     nextPos.y = this.position.y;
@@ -3908,25 +4007,26 @@ class AllyHero extends Mob {
         this.maxHp = this.hp;
         this.width = 0.6;
         this.height = 1.8;
-        this.speed = type === 'jj' ? 2.6 : (type === 'penduduk' ? 1.55 : (type === 'optimus' ? 2.4 : 2.5));
+        this.speed = type === 'pikachu' ? 2.8 : (type === 'jj' ? 2.6 : (type === 'penduduk' ? 1.55 : (type === 'optimus' ? 2.4 : 2.5)));
         this.walkPhase = 0;
         this.targetMob = null;
         this.attackCooldown = 0;
         this.attackAnimTimer = 0;
         this.combatStyle = type === 'penduduk'
             ? 'none'
-            : ((type === 'carrie' || type === 'cookie') ? 'ranged' : 'melee');
+            : ((type === 'carrie' || type === 'cookie' || type === 'pikachu') ? 'ranged' : 'melee');
         const dmgTable = {
             optimus: 56,
             jj: 42,
             mikey: 40,
             steve: 40,
             alex: 38,
+            pikachu: 36,
             carrie: 26,
             cookie: 26
         };
         this.attackDamage = dmgTable[type] ?? 34;
-        this.projectileColor = type === 'carrie' ? 0xf43f5e : 0xa855f7;
+        this.projectileColor = type === 'pikachu' ? 0xfde047 : (type === 'carrie' ? 0xf43f5e : 0xa855f7);
     }
 
     applyScale(scale) {
@@ -4371,6 +4471,343 @@ export class Carrie extends AllyHero {
         this.rLeg = this.buildSolidLimb(0.24, 0.6, 0.24, whiteMat);
         this.rLeg.position.set(0.14, 0.6, 0);
         this.mesh.add(this.rLeg);
+    }
+}
+
+export class Pikachu extends AllyHero {
+    constructor(x, y, z, scene, world, game) {
+        super('pikachu', x, y, z, scene, world, game);
+        this.hp = 300;
+        this.maxHp = 300;
+        this.width = 0.65;
+        this.height = 0.95;
+        this.isFriendly = true;
+        this.followPlayer = true;
+        this.attackDamage = 38;
+        this.chainDamage = 20;
+        this.thunderDamage = 55;
+        this.thunderShockDamage = 28;
+        this.thunderCooldown = 0;
+        this.sparkTimer = 0;
+        this.projectileColor = 0xfde047;
+    }
+
+    spawnElectricSparks(x, y, z, count = 8) {
+        if (!this.game.particles) this.game.particles = [];
+        const colors = [0xfde047, 0x38bdf8, 0xffffff];
+        for (let i = 0; i < count; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+            const mesh = new THREE.Mesh(SHARED_MOB_PARTICLE_GEO, mat);
+            mesh.position.set(x, y, z);
+            const speed = 1.6 + Math.random() * 2.8;
+            const velocity = new THREE.Vector3(
+                Math.random() - 0.5,
+                Math.random() * 0.9,
+                Math.random() - 0.5
+            ).normalize().multiplyScalar(speed);
+            this.scene.add(mesh);
+            this.game.particles.push({
+                mesh,
+                velocity,
+                life: 0.25 + Math.random() * 0.25,
+                elapsed: 0,
+                material: mat,
+                sharedGeo: true
+            });
+        }
+    }
+
+    castThunderbolt(targetMob) {
+        if (!targetMob || !HOSTILE_MOBS.has(targetMob.type) || targetMob.hp <= 0) return;
+        const startPos = new THREE.Vector3(this.position.x, this.position.y + 0.52, this.position.z);
+        const endPos = new THREE.Vector3(
+            targetMob.position.x,
+            targetMob.position.y + (targetMob.height || 1.8) * 0.5,
+            targetMob.position.z
+        );
+
+        if (!this.game.arrows) this.game.arrows = [];
+        this.game.arrows.push(new ElectricBolt(startPos, endPos, this.scene, {
+            color: 0xfde047,
+            thickness: 0.09,
+            jitter: 0.28,
+            duration: 0.26
+        }));
+
+        targetMob.takeDamage(this.attackDamage);
+        targetMob.velocity.y = Math.max(targetMob.velocity.y, 4.5);
+        const pushDir = targetMob.position.clone().sub(this.position).setY(0);
+        if (pushDir.lengthSq() > 0.0001) {
+            pushDir.normalize();
+            targetMob.velocity.addScaledVector(pushDir, 3.8);
+        }
+        this.spawnElectricSparks(startPos.x, startPos.y, startPos.z, 4);
+        this.spawnElectricSparks(endPos.x, endPos.y, endPos.z, 8);
+        sounds.playElectricZapSound();
+
+        // Chain lightning jumps up to 2 nearby hostile mobs only
+        if (Array.isArray(this.game.mobs)) {
+            let chained = 0;
+            const snapshot = [...this.game.mobs];
+            for (const mob of snapshot) {
+                if (chained >= 2) break;
+                if (!mob || mob === this || mob === targetMob || !HOSTILE_MOBS.has(mob.type) || mob.hp <= 0) continue;
+                if (mob.position.distanceTo(targetMob.position) <= 4.0) {
+                    const cPos = new THREE.Vector3(
+                        mob.position.x,
+                        mob.position.y + (mob.height || 1.8) * 0.5,
+                        mob.position.z
+                    );
+                    this.game.arrows.push(new ElectricBolt(endPos, cPos, this.scene, {
+                        color: 0xfde047,
+                        thickness: 0.07,
+                        jitter: 0.24,
+                        duration: 0.22
+                    }));
+                    mob.takeDamage(this.chainDamage);
+                    this.spawnElectricSparks(cPos.x, cPos.y, cPos.z, 6);
+                    chained++;
+                }
+            }
+        }
+    }
+
+    castThunderStrike(targetMob) {
+        if (!targetMob || !HOSTILE_MOBS.has(targetMob.type) || targetMob.hp <= 0) return;
+        const tx = targetMob.position.x;
+        const ty = targetMob.position.y;
+        const tz = targetMob.position.z;
+        const skyTop = new THREE.Vector3(tx, ty + 11.0, tz);
+        const impactPos = new THREE.Vector3(tx, ty + 0.4, tz);
+
+        if (!this.game.arrows) this.game.arrows = [];
+        this.game.arrows.push(new ElectricBolt(skyTop, impactPos, this.scene, {
+            color: 0xfde047,
+            thickness: 0.16,
+            jitter: 0.45,
+            segments: 8,
+            duration: 0.34
+        }));
+
+        targetMob.takeDamage(this.thunderDamage);
+        targetMob.velocity.y = Math.max(targetMob.velocity.y, 6.5);
+
+        // Shockwave AoE strictly hits hostile mobs — never player, friends, animals, or golems
+        if (Array.isArray(this.game.mobs)) {
+            const snapshot = [...this.game.mobs];
+            for (const mob of snapshot) {
+                if (!mob || mob === this || mob === targetMob || !HOSTILE_MOBS.has(mob.type) || mob.hp <= 0) continue;
+                if (mob.position.distanceTo(impactPos) <= 4.5) {
+                    mob.takeDamage(this.thunderShockDamage);
+                    mob.velocity.y = Math.max(mob.velocity.y, 4.5);
+                }
+            }
+        }
+
+        this.spawnElectricSparks(impactPos.x, impactPos.y + 0.2, impactPos.z, 14);
+        sounds.playElectricZapSound();
+    }
+
+    initMesh() {
+        const yellowMat = createTrackedColorMat(this, 0xffe119);
+        const footMat = createTrackedColorMat(this, 0xb5950a);
+        const blackMat = createTrackedColorMat(this, 0x18181b);
+        const brownMat = createTrackedColorMat(this, 0x6b3a12);
+        const faceMat = createTrackedTexMat(this, textures.pikachuFace);
+        const topMat = createTrackedTexMat(this, textures.pikachuTop);
+
+        // Blocky quadruped body matching the reference voxel Pikachu
+        const bodyMats = [yellowMat, yellowMat, topMat, footMat, faceMat, yellowMat];
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.70), bodyMats);
+        body.position.set(0, 0.36, 0);
+        body.castShadow = true;
+        this.mesh.add(body);
+
+        // Subtle raised dark-brown dorsal stripes for crisp 3D depth
+        for (const sz of [-0.08, -0.23]) {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.04, 0.09), brownMat);
+            stripe.position.set(0, 0.585, sz);
+            stripe.castShadow = true;
+            this.mesh.add(stripe);
+        }
+
+        // Four stubby legs
+        const makeFoot = (px, pz) => {
+            const grp = new THREE.Group();
+            grp.position.set(px, 0.16, pz);
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), footMat);
+            foot.position.set(0, -0.08, 0);
+            foot.castShadow = true;
+            grp.add(foot);
+            this.mesh.add(grp);
+            return grp;
+        };
+        this.flLeg = makeFoot(-0.20, 0.22);
+        this.frLeg = makeFoot(0.20, 0.22);
+        this.blLeg = makeFoot(-0.20, -0.22);
+        this.brLeg = makeFoot(0.20, -0.22);
+
+        // Tall upright stepped ears with notched black tips
+        const makeEar = (side) => {
+            const grp = new THREE.Group();
+            grp.position.set(side * 0.22, 0.56, 0.16);
+
+            const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.16), yellowMat);
+            shaft.position.set(0, 0.13, 0);
+            shaft.castShadow = true;
+            grp.add(shaft);
+
+            const innerMid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.16), yellowMat);
+            innerMid.position.set(-side * 0.04, 0.30, 0);
+            innerMid.castShadow = true;
+            grp.add(innerMid);
+
+            const outerMid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.16), blackMat);
+            outerMid.position.set(side * 0.04, 0.33, 0);
+            outerMid.castShadow = true;
+            grp.add(outerMid);
+
+            const innerUpper = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.16), blackMat);
+            innerUpper.position.set(-side * 0.04, 0.38, 0);
+            innerUpper.castShadow = true;
+            grp.add(innerUpper);
+
+            const outerTip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.16), blackMat);
+            outerTip.position.set(side * 0.04, 0.44, 0);
+            outerTip.castShadow = true;
+            grp.add(outerTip);
+
+            this.mesh.add(grp);
+            return grp;
+        };
+        this.lEar = makeEar(-1);
+        this.rEar = makeEar(1);
+
+        // Stepped lightning-bolt tail rising upward and back
+        this.tailGroup = new THREE.Group();
+        this.tailGroup.position.set(0, 0.40, -0.35);
+
+        const stem = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.10), brownMat);
+        stem.position.set(0, 0.05, -0.04);
+        stem.castShadow = true;
+        this.tailGroup.add(stem);
+
+        const zig = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.12), yellowMat);
+        zig.position.set(0, 0.18, -0.10);
+        zig.castShadow = true;
+        this.tailGroup.add(zig);
+
+        const zag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.20, 0.14), yellowMat);
+        zag.position.set(0, 0.34, -0.18);
+        zag.castShadow = true;
+        this.tailGroup.add(zag);
+
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.18), yellowMat);
+        tip.position.set(0, 0.52, -0.26);
+        tip.castShadow = true;
+        this.tailGroup.add(tip);
+
+        this.mesh.add(this.tailGroup);
+    }
+
+    updateAI(dt, isLiquid) {
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
+        if (this.thunderCooldown > 0) this.thunderCooldown -= dt;
+        if (this.sparkTimer > 0) this.sparkTimer -= dt;
+
+        const speedMag = Math.hypot(this.velocity.x, this.velocity.z);
+        this.walkPhase += dt * (4.0 + speedMag * 3.0);
+        const currentSpeed = isLiquid ? this.speed * 0.45 : this.speed;
+
+        // Iron Golem guardian rule: target ONLY HOSTILE_MOBS — never attack player, friends, animals, or golems
+        let closestMob = null;
+        let minDist = 16.0;
+        if (this.game?.mobs) {
+            for (let i = 0; i < this.game.mobs.length; i++) {
+                const mob = this.game.mobs[i];
+                if (!mob || mob === this || !HOSTILE_MOBS.has(mob.type) || mob.hp <= 0) continue;
+                const dist = this.position.distanceTo(mob.position);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestMob = mob;
+                }
+            }
+        }
+        this.targetMob = closestMob;
+
+        if (this.targetMob) {
+            const tPos = this.targetMob.position;
+            const angle = Math.atan2(tPos.x - this.position.x, tPos.z - this.position.z);
+            this.mesh.rotation.y = angle;
+            const dist = this.position.distanceTo(tPos);
+
+            if (dist > 8.5) {
+                this.velocity.x = Math.sin(angle) * currentSpeed;
+                this.velocity.z = Math.cos(angle) * currentSpeed;
+            } else if (dist < 3.5) {
+                this.velocity.x = -Math.sin(angle) * (currentSpeed * 0.65);
+                this.velocity.z = -Math.cos(angle) * (currentSpeed * 0.65);
+            } else {
+                this.velocity.x *= 0.5;
+                this.velocity.z *= 0.5;
+            }
+
+            if (this.sparkTimer <= 0) {
+                this.sparkTimer = 0.35;
+                this.spawnElectricSparks(this.position.x, this.position.y + 0.52, this.position.z, 2);
+            }
+
+            if (dist < 7.0 && this.thunderCooldown <= 0) {
+                this.castThunderStrike(this.targetMob);
+                this.thunderCooldown = 4.5;
+                this.attackCooldown = 1.0;
+                this.attackAnimTimer = 0.35;
+            } else if (dist < 16.0 && this.attackCooldown <= 0) {
+                this.castThunderbolt(this.targetMob);
+                this.attackCooldown = 1.1;
+                this.attackAnimTimer = 0.28;
+            }
+        } else {
+            const player = this.game?.player;
+            const distToPlayer = player ? this.position.distanceTo(player.position) : 0;
+            if (this.followPlayer && player && distToPlayer > 6.5 && distToPlayer < 22.0) {
+                const angle = Math.atan2(player.position.x - this.position.x, player.position.z - this.position.z);
+                this.mesh.rotation.y = angle;
+                this.velocity.x = Math.sin(angle) * (currentSpeed * 0.78);
+                this.velocity.z = Math.cos(angle) * (currentSpeed * 0.78);
+            } else {
+                this.wanderTimer -= dt;
+                if (this.wanderTimer <= 0) {
+                    this.wanderTimer = 2.5 + Math.random() * 3.0;
+                    this.wanderAngle = Math.random() * Math.PI * 2;
+                }
+                this.velocity.x = Math.sin(this.wanderAngle) * (currentSpeed * 0.4);
+                this.velocity.z = Math.cos(this.wanderAngle) * (currentSpeed * 0.4);
+                this.mesh.rotation.y = this.wanderAngle;
+            }
+        }
+
+        if (isLiquid && Math.random() < 0.08) {
+            this.velocity.y = 4.2;
+        }
+
+        const nextSpeedMag = Math.hypot(this.velocity.x, this.velocity.z);
+        const legSwing = nextSpeedMag > 0.15 ? Math.sin(this.walkPhase) * 0.55 : 0;
+        if (this.flLeg && this.frLeg && this.blLeg && this.brLeg) {
+            this.flLeg.rotation.x = legSwing;
+            this.brLeg.rotation.x = legSwing;
+            this.frLeg.rotation.x = -legSwing;
+            this.blLeg.rotation.x = -legSwing;
+        }
+        if (this.tailGroup) {
+            this.tailGroup.rotation.z = Math.sin(this.walkPhase * 1.4) * (this.targetMob ? 0.32 : 0.16);
+        }
+        if (this.lEar && this.rEar) {
+            const perk = Math.sin(this.walkPhase * 0.8) * (nextSpeedMag > 0.15 ? 0.08 : 0.03);
+            this.lEar.rotation.x = perk;
+            this.rEar.rotation.x = -perk;
+        }
     }
 }
 

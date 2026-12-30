@@ -97,6 +97,12 @@ export function collectUnsupportedGravityBlocks(getBlockAt, cx, cy, cz, radius =
     return falling;
 }
 
+export const TALL_BARRIER_BLOCKS = new Set(['fence', 'wire']);
+
+export function canBarrierConnectTo(type) {
+    return Boolean(type) && isSolidBlock(type) && normalizeBlockType(type) !== 'piston_head';
+}
+
 export function isSolidBlock(type) {
     if (!type) return false;
     return !PASSABLE_BLOCKS.has(normalizeBlockType(type));
@@ -141,7 +147,7 @@ export function checkGridAABB(getBlockAt, x, y, z, radius, height, yFromCenter =
 
     const minBX = Math.floor(x - radius + 0.5);
     const maxBX = Math.ceil(x + radius - 0.5);
-    const minBY = Math.floor(minYVal + 0.5);
+    const minBY = Math.floor(minYVal);
     const maxBY = Math.ceil(maxYVal - 0.5);
     const minBZ = Math.floor(z - radius + 0.5);
     const maxBZ = Math.ceil(z + radius - 0.5);
@@ -156,12 +162,13 @@ export function checkGridAABB(getBlockAt, x, y, z, radius, height, yFromCenter =
                 const blockType = getBlockAt(bx, by, bz);
                 if (!isSolidBlock(blockType)) continue;
 
+                const blockTopY = TALL_BARRIER_BLOCKS.has(normalizeBlockType(blockType)) ? by + 1.0 : by + 0.5;
                 const overlapX = (x + radius > bx - 0.5) && (x - radius < bx + 0.5);
-                const overlapY = (maxYVal > by - 0.5) && (minYVal < by + 0.5);
+                const overlapY = (maxYVal > by - 0.5) && (minYVal < blockTopY);
                 const overlapZ = (z + radius > bz - 0.5) && (z - radius < bz + 0.5);
 
                 if (overlapX && overlapY && overlapZ) {
-                    return { x: bx, y: by, z: bz, type: blockType };
+                    return { x: bx, y: by, z: bz, type: blockType, topY: blockTopY };
                 }
             }
         }
@@ -985,6 +992,7 @@ export const HOTBAR_ITEMS = [
     { type: 'obsidian', label: 'Obsidian', key: '4', category: 'mineral', nameId: 'Obsidian' },
     { type: 'wood', label: 'Wood', key: '5', category: 'nature', nameId: 'Kayu Gelondongan' },
     { type: 'planks', label: 'Planks', key: '`', category: 'nature', nameId: 'Papan Kayu' },
+    { type: 'fence', label: 'Pagar', key: 'Delete', category: 'nature', nameId: 'Blok Pagar' },
     { type: 'leaf', label: 'Leaf', key: '6', category: 'nature', nameId: 'Daun' },
     { type: 'brick', label: 'Brick', key: '7', category: 'mineral', nameId: 'Bata' },
     { type: 'emerald', label: 'Emerald', key: '8', category: 'mineral', nameId: 'Zamrud' },
@@ -1027,6 +1035,7 @@ export const HOTBAR_ITEMS = [
     { type: 'spawn_enderdragon', label: 'E. Dragon', key: 'F4', category: 'special', nameId: 'Telur Ender Dragon' },
     { type: 'spawn_sirenhead', label: 'Siren Head', key: '<', category: 'special', nameId: 'Telur Siren Head' },
     { type: 'spawn_househead', label: 'House Head', key: '>', category: 'special', nameId: 'Telur House Head' },
+    { type: 'spawn_pikachu', label: 'Pikachu', key: 'F14', category: 'special', nameId: 'Telur Pikachu' },
     { type: 'netherrack', label: 'Netherrack', key: 'F5', category: 'nature', nameId: 'Netherrack' },
     { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
     { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },
@@ -1052,7 +1061,8 @@ export const HOTBAR_ITEMS = [
     { type: 'minecart', label: 'Minecart', key: ']', category: 'redstone', nameId: 'Kereta Tambang' },
     { type: 'redstone', label: 'Redstone', key: ':', category: 'redstone', nameId: 'Kabel Redstone' },
     { type: 'laser', label: 'Laser', key: '{', category: 'redstone', nameId: 'Blok Laser' },
-    { type: 'saw', label: 'Gergaji', key: '}', category: 'redstone', nameId: 'Blok Gergaji' }
+    { type: 'saw', label: 'Gergaji', key: '}', category: 'redstone', nameId: 'Blok Gergaji' },
+    { type: 'wire', label: 'Kawat', key: 'F13', category: 'redstone', nameId: 'Blok Kawat' }
 ];
 
 // ==========================================
@@ -1524,6 +1534,26 @@ export const CRAFTING_RECIPES = [
         pattern: [' I ', 'IRI', 'SSS'],
         key: { I: 'iron_ingot', R: 'redstone', S: 'stone' },
         description: 'Gergaji cakram berputar otomatis yang melukai siapa saja yang menyentuhnya.'
+    }),
+    defineRecipe({
+        id: 'fence',
+        category: 'block',
+        result: 'fence',
+        resultName: 'Blok Pagar',
+        resultCount: 3,
+        pattern: ['PSP', 'PSP'],
+        key: { P: 'planks', S: 'stick' },
+        description: 'Pagar kayu setinggi 1,5 blok yang otomatis menyambung untuk kandang dan batas area.'
+    }),
+    defineRecipe({
+        id: 'wire',
+        category: 'block',
+        result: 'wire',
+        resultName: 'Blok Kawat',
+        resultCount: 8,
+        pattern: ['III', 'III'],
+        key: { I: 'iron_ingot' },
+        description: 'Pagar kawat berduri setinggi 1,5 blok yang menyambung otomatis dan melukai siapa pun yang menyentuhnya.'
     })
 ];
 
@@ -2666,6 +2696,31 @@ export function isEntityTouchingSaw(getBlockAt, px, py, pz, radius, height) {
     return false;
 }
 
+export function isEntityTouchingWire(getBlockAt, px, py, pz, radius, height) {
+    const pad = 0.06;
+    const minBX = Math.floor(px - radius - pad + 0.5);
+    const maxBX = Math.ceil(px + radius + pad - 0.5);
+    const minBY = Math.min(Math.floor(py - pad), Math.round(py - 1.05));
+    const maxBY = Math.ceil(py + height - 0.5);
+    const minBZ = Math.floor(pz - radius - pad + 0.5);
+    const maxBZ = Math.ceil(pz + radius + pad - 0.5);
+
+    for (let bx = minBX; bx <= maxBX; bx++) {
+        for (let by = minBY; by <= maxBY; by++) {
+            for (let bz = minBZ; bz <= maxBZ; bz++) {
+                if (normalizeBlockType(getBlockAt(bx, by, bz)) !== 'wire') continue;
+                const overlapX = (px + radius + pad > bx - 0.5) && (px - radius - pad < bx + 0.5);
+                const overlapZ = (pz + radius + pad > bz - 0.5) && (pz - radius - pad < bz + 0.5);
+                const overlapY = (py + height > by - 0.5) && (py <= by + 1.06);
+                if (overlapX && overlapY && overlapZ) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 export function computePistonFacing(lookDir) {
     if (!lookDir) return 'up';
     const ax = Math.abs(lookDir.x || 0);
@@ -2741,6 +2796,7 @@ export const CHARACTER_ROSTER = [
     { type: 'penduduk', name: 'Penduduk', group: 'maizen', role: 'Warga', color: '#a67758', isUnique: false, isFriendly: true },
     { type: 'steve', name: 'Steve', group: 'maizen', role: 'Teman', color: '#14b8b8', isUnique: true, isFriendly: true },
     { type: 'alex', name: 'Alex', group: 'maizen', role: 'Teman', color: '#f97316', isUnique: true, isFriendly: true },
+    { type: 'pikachu', name: 'Pikachu', group: 'maizen', role: 'Teman', color: '#facc15', isUnique: true, isFriendly: true },
 
     // Penjaga / Golem
     { type: 'irongolem', name: 'Iron Golem', group: 'golem', role: 'Penjaga', color: '#e2e8f0', isUnique: false, isFriendly: false },

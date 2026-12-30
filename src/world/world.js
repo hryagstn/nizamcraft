@@ -7,6 +7,7 @@ import {
     checkGridAABB,
     rollUndergroundBlock,
     isSolidBlock,
+    canBarrierConnectTo,
     LASER_DIRECTION_VECTORS,
     SEA_BEACH_START_Z,
     SEA_START_Z,
@@ -45,6 +46,13 @@ const RAIL_Y_QUATS = {
     nw: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI / 2),
     sw: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI),
     se: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, -Math.PI / 2)
+};
+
+const CARDINAL_Y_QUATS = {
+    n: new THREE.Quaternion(),
+    w: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI / 2),
+    s: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI),
+    e: new THREE.Quaternion().setFromAxisAngle(AXIS_Y, -Math.PI / 2)
 };
 
 const SLOPE_TILT_QUAT = new THREE.Quaternion().setFromAxisAngle(AXIS_X, Math.PI / 4);
@@ -105,7 +113,9 @@ export const BLOCK_TYPES = {
     glowstone: { id: 44, name: 'Glowstone', color: 0xf5b82e },
     nether_brick: { id: 45, name: 'Nether Brick', color: 0x3b161b },
     end_portal: { id: 46, name: 'End Portal', color: 0x050b14 },
-    end_stone: { id: 47, name: 'End Stone', color: 0xdfd89e }
+    end_stone: { id: 47, name: 'End Stone', color: 0xdfd89e },
+    fence: { id: 48, name: 'Fence', color: 0xb07d56 },
+    wire: { id: 49, name: 'Wire', color: 0x94a3b8 }
 };
 
 const TRANSPARENT_BASE_TYPES = new Set([
@@ -117,6 +127,8 @@ const TRANSPARENT_BASE_TYPES = new Set([
     'powered_rail',
     'redstone',
     'saw',
+    'fence',
+    'wire',
     'pressure_plate',
     'button',
     'lever',
@@ -148,7 +160,7 @@ export class World {
             'sand', 'farmland', 'lucky', 'magma', 'crop', 'coal_ore',
             'iron_ore', 'gold_ore', 'lapis_ore', 'bookshelf', 'chest', 'crafting',
             'enchanting_table', 'piston', 'rail', 'powered_rail', 'redstone',
-            'laser', 'saw', 'pressure_plate', 'button', 'lever', 'dispenser',
+            'laser', 'saw', 'fence', 'wire', 'pressure_plate', 'button', 'lever', 'dispenser',
             'end_portal_frame', 'end_portal', 'end_stone', 'nether_portal', 'netherrack', 'glowstone', 'nether_brick'
         ];
 
@@ -371,6 +383,14 @@ export class World {
             alphaTest: 0.15,
             side: THREE.DoubleSide
         });
+        const fenceWoodMat = new THREE.MeshLambertMaterial({ map: textures.fencePost });
+        const wirePostMat = new THREE.MeshLambertMaterial({ map: textures.wirePost });
+        const wirePanelMat = new THREE.MeshLambertMaterial({
+            map: textures.wire,
+            transparent: true,
+            alphaTest: 0.15,
+            side: THREE.DoubleSide
+        });
 
         const frameTopMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameTop });
         const frameSideMat = new THREE.MeshLambertMaterial({ map: textures.endPortalFrameSide });
@@ -420,6 +440,14 @@ export class World {
         sawBaseGeo.translate(0, -0.22, 0);
         const sawBladeGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.06, 16);
         sawBladeGeo.rotateZ(Math.PI / 2);
+        const fencePostGeo = new THREE.BoxGeometry(0.24, 1.0, 0.24);
+        const fenceRailUpperGeo = new THREE.BoxGeometry(0.12, 0.16, 0.44);
+        fenceRailUpperGeo.translate(0, 0.26, -0.28);
+        const fenceRailLowerGeo = new THREE.BoxGeometry(0.12, 0.16, 0.44);
+        fenceRailLowerGeo.translate(0, -0.14, -0.28);
+        const wirePostGeo = new THREE.BoxGeometry(0.14, 1.0, 0.14);
+        const wirePanelGeo = new THREE.BoxGeometry(0.06, 0.96, 0.48);
+        wirePanelGeo.translate(0, 0, -0.26);
         const plateGeo = new THREE.BoxGeometry(0.88, 0.08, 0.88);
         plateGeo.translate(0, -0.46, 0);
         const plateDepressedGeo = new THREE.BoxGeometry(0.88, 0.03, 0.88);
@@ -448,6 +476,8 @@ export class World {
             powered_rail: railGeo,
             redstone: redstoneGeo,
             saw: sawBaseGeo,
+            fence: fencePostGeo,
+            wire: wirePostGeo,
             pressure_plate: plateGeo,
             button: buttonGeo,
             lever: leverGeo,
@@ -491,6 +521,8 @@ export class World {
             redstone: 4000,
             laser: 1000,
             saw: 1000,
+            fence: 4000,
+            wire: 4000,
             pressure_plate: 2000,
             button: 2000,
             lever: 2000,
@@ -540,6 +572,8 @@ export class World {
             redstone: [redstoneSideMat, redstoneSideMat, redstoneOffMat, redstoneSideMat, redstoneSideMat, redstoneSideMat],
             laser: [laserSideMat, laserSideMat, laserFrontOffMat, laserSideMat, laserSideMat, laserSideMat],
             saw: [sawSideMat, sawSideMat, sawTopMat, stoneMat, sawSideMat, sawSideMat],
+            fence: fenceWoodMat,
+            wire: wirePostMat,
             pressure_plate: [woodSideMat, woodSideMat, pressurePlateTopMat, woodTopMat, woodSideMat, woodSideMat],
             button: [stoneMat, stoneMat, buttonTopMat, stoneMat, stoneMat, stoneMat],
             lever: [stoneMat, stoneMat, leverTopMat, stoneMat, stoneMat, stoneMat],
@@ -578,6 +612,9 @@ export class World {
             ['redstone_on', redstoneGeo, [redstoneSideOnMat, redstoneSideOnMat, redstoneOnMat, redstoneSideOnMat, redstoneSideOnMat, redstoneSideOnMat], 4000],
             ['laser_on', geometry, [laserSideMat, laserSideMat, laserFrontOnMat, laserSideMat, laserSideMat, laserSideMat], 1000],
             ['saw_blade', sawBladeGeo, [sawBladeEdgeMat, sawBladeMat, sawBladeMat], 1000],
+            ['fence_rail_upper', fenceRailUpperGeo, fenceWoodMat, 12000],
+            ['fence_rail_lower', fenceRailLowerGeo, fenceWoodMat, 12000],
+            ['wire_panel', wirePanelGeo, wirePanelMat, 12000],
             ['piston_ext_base', pistonExtBaseGeo, [pistonSideMat, pistonSideMat, stoneMat, stoneMat, pistonSideMat, pistonSideMat], 2000],
             ['piston_head_plate', pistonHeadPlateGeo, [woodSideMat, woodSideMat, pistonExtTopMat, pistonTopMat, woodSideMat, woodSideMat], 2000],
             ['piston_head_rod', pistonHeadRodGeo, woodSideMat, 2000],
@@ -967,6 +1004,7 @@ export class World {
             }
         };
 
+        const strideX = this.height * this.depth;
         let idx = 0;
         for (let x = 0; x < this.width; x++) {
             const worldX = x + this.xOffset;
@@ -1015,6 +1053,35 @@ export class World {
                                 pushToMap(this.instancedMeshMap, counts, 'saw', worldX, y, worldZ, identityQuat);
                                 this.sawPositions.push({ x: worldX, y, z: worldZ });
                                 pushToMap(this.auxMeshMap, auxCounts, 'saw_blade', worldX, y + 0.08, worldZ, sawQuat);
+                            } else if (baseType === 'fence') {
+                                pushToMap(this.instancedMeshMap, counts, 'fence', worldX, y, worldZ, identityQuat);
+                                if (z > 0 && canBarrierConnectTo(this.grid[idx - 1])) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
+                                }
+                                if (z < this.depth - 1 && canBarrierConnectTo(this.grid[idx + 1])) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
+                                }
+                                if (x > 0 && canBarrierConnectTo(this.grid[idx - strideX])) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
+                                }
+                                if (x < this.width - 1 && canBarrierConnectTo(this.grid[idx + strideX])) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
+                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
+                                }
+                            } else if (baseType === 'wire') {
+                                pushToMap(this.instancedMeshMap, counts, 'wire', worldX, y, worldZ, identityQuat);
+                                const dirs = [];
+                                if (z > 0 && canBarrierConnectTo(this.grid[idx - 1])) dirs.push('n');
+                                if (z < this.depth - 1 && canBarrierConnectTo(this.grid[idx + 1])) dirs.push('s');
+                                if (x > 0 && canBarrierConnectTo(this.grid[idx - strideX])) dirs.push('w');
+                                if (x < this.width - 1 && canBarrierConnectTo(this.grid[idx + strideX])) dirs.push('e');
+                                const wireDirs = dirs.length > 0 ? dirs : ['e', 'w'];
+                                for (const d of wireDirs) {
+                                    pushToMap(this.auxMeshMap, auxCounts, 'wire_panel', worldX, y, worldZ, CARDINAL_Y_QUATS[d]);
+                                }
                             } else if (baseType === 'piston') {
                                 const q = FACING_QUATS[parsed.facing] || identityQuat;
                                 if (parsed.extended) {

@@ -10,7 +10,7 @@ import {
     JJ, Mikey, BananaKid, Carrie, Buu, Cookie, Penduduk,
     RedSun, LunarMoon, CursedThomas,
     Steve, Alex, Sandworm, Optimus, Bloop, WhaleEater,
-    Enderman, Blaze, EnderDragon, SirenHead, HouseHead
+    Enderman, Blaze, EnderDragon, SirenHead, HouseHead, Pikachu
 } from './entities/mob.js';
 import { PrimedTNT } from './entities/tnt.js';
 import { FallingBlock } from './entities/fallingBlock.js';
@@ -40,6 +40,7 @@ import {
     computeLaserBeam,
     isEntityInLaserBeam,
     isEntityTouchingSaw,
+    isEntityTouchingWire,
     computePistonFacing,
     planPistonPush,
     getEquipmentCategory,
@@ -2166,6 +2167,7 @@ const SPAWN_EGG_DEFS = {
     spawn_enderdragon: { mobType: 'enderdragon', cls: EnderDragon, skyMinY: 13.0, roar: 'sky', color: 0xc026d3, message: 'Ender Dragon muncul di langit!' },
     spawn_sirenhead: { mobType: 'sirenhead', cls: SirenHead, yOffset: 0.5, roar: 'sky', color: 0x5c2a24, message: 'Siren Head muncul!' },
     spawn_househead: { mobType: 'househead', cls: HouseHead, yOffset: 0.5, roar: 'train', color: 0x78350f, message: 'House Head merayap muncul!' },
+    spawn_pikachu: { mobType: 'pikachu', cls: Pikachu, yOffset: 0.5, roar: null, color: 0xfacc15, message: 'Pikachu (Teman) dipanggil!' },
     spawn_redsun: { mobType: 'redsun', cls: RedSun, skyMinY: 12.0, roar: 'celestial', color: 0xff2a6d, message: 'Red Sun muncul di langit!' },
     spawn_lunarmoon: { mobType: 'lunarmoon', cls: LunarMoon, skyMinY: 12.0, roar: 'celestial', color: 0xef4444, message: 'Lunar Moon muncul di langit!' },
     spawn_cursedthomas: { mobType: 'cursedthomas', cls: CursedThomas, yOffset: 0.5, roar: 'train', color: 0x0ea5e9, message: 'Cursed Thomas dipanggil!' }
@@ -2795,11 +2797,12 @@ const LAND_MOB_CLASSES = {
     penduduk: Penduduk,
     steve: Steve,
     alex: Alex,
-    optimus: Optimus
+    optimus: Optimus,
+    pikachu: Pikachu
 };
 
 const NEAR_SPAWN_FRIENDLIES = new Set([
-    'jj', 'mikey', 'bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'optimus'
+    'jj', 'mikey', 'bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'optimus', 'pikachu'
 ]);
 
 function findSurvivalIslandSpawnSpot() {
@@ -4640,9 +4643,9 @@ function updateHealthUI() {
     healthFill.style.width = `${percentage}%`;
     healthText.textContent = `${Math.round(player.health)} HP`;
 
-    if (percentage < 30) healthFill.style.background = '#f43f5e';
-    else if (percentage < 60) healthFill.style.background = '#f59e0b';
-    else healthFill.style.background = '#10b981';
+    if (percentage < 30) healthFill.style.background = '#991b1b';
+    else if (percentage < 60) healthFill.style.background = '#ea580c';
+    else healthFill.style.background = '#dc2626';
 }
 
 const xpFill = document.getElementById('xp-fill');
@@ -4684,9 +4687,17 @@ function checkHazardDamage(dt) {
         player.width / 2,
         player.height
     );
+    const isPlayerOnWire = isEntityTouchingWire(
+        world.boundGetBlockAt,
+        player.position.x,
+        player.position.y,
+        player.position.z,
+        player.width / 2,
+        player.height
+    );
 
-    if (playerHazardCooldown <= 0 && (isPlayerInLaser || isPlayerOnSaw)) {
-        playerHazardCooldown = 0.45;
+    if (playerHazardCooldown <= 0 && (isPlayerInLaser || isPlayerOnSaw || isPlayerOnWire)) {
+        playerHazardCooldown = (isPlayerInLaser || isPlayerOnSaw) ? 0.45 : 0.55;
         if (isPlayerInLaser) {
             player.takeDamage(12, 'fire');
             world.spawnBlockBreakParticles(
@@ -4710,6 +4721,16 @@ function checkHazardDamage(dt) {
             );
             sounds.playSawHitSound();
         }
+        if (isPlayerOnWire) {
+            player.takeDamage(4);
+            world.spawnBlockBreakParticles(
+                Math.round(player.position.x),
+                Math.round(player.position.y + 0.5),
+                Math.round(player.position.z),
+                null,
+                0xcbd5e1
+            );
+        }
     }
 
     for (let i = game.mobs.length - 1; i >= 0; i--) {
@@ -4724,6 +4745,7 @@ function checkHazardDamage(dt) {
             isEntityInLaserBeam(mob.position.x, mob.position.y, mob.position.z, rad, h, beam)
         );
         const onSaw = isEntityTouchingSaw(world.boundGetBlockAt, mob.position.x, mob.position.y, mob.position.z, rad, h);
+        const onWire = isEntityTouchingWire(world.boundGetBlockAt, mob.position.x, mob.position.y, mob.position.z, rad, h);
 
         if (inLaser) {
             mob._hazardCooldown = 0.45;
@@ -4750,6 +4772,18 @@ function checkHazardDamage(dt) {
             );
             sounds.playSawHitSound();
             mob.takeDamage(14);
+            if (mob.hp <= 0) continue;
+        }
+        if (onWire) {
+            mob._hazardCooldown = 0.55;
+            world.spawnBlockBreakParticles(
+                Math.round(mob.position.x),
+                Math.round(mob.position.y + 0.5),
+                Math.round(mob.position.z),
+                null,
+                0xcbd5e1
+            );
+            mob.takeDamage(8);
         }
     }
 }

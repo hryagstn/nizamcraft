@@ -6,6 +6,7 @@ import { textures } from '../utils/textures.js';
 import {
     normalizeBlockType,
     isSolidBlock,
+    TALL_BARRIER_BLOCKS,
     computeArmorReduction,
     computeThornsDamage
 } from '../utils/gameData.js';
@@ -179,8 +180,9 @@ export class Player {
         let startZ = 0;
         let topY = null;
         for (let y = this.world.height - 1; y >= 0; y--) {
-            if (isSolidBlock(this.world.getBlockAt(startX, y, startZ))) {
-                topY = y + 0.5;
+            const b = this.world.getBlockAt(startX, y, startZ);
+            if (isSolidBlock(b)) {
+                topY = TALL_BARRIER_BLOCKS.has(normalizeBlockType(b)) ? y + 1.0 : y + 0.5;
                 break;
             }
         }
@@ -189,10 +191,11 @@ export class Player {
                 for (let dx = -r; dx <= r; dx++) {
                     for (let dz = -r; dz <= r; dz++) {
                         for (let y = this.world.height - 1; y >= 0; y--) {
-                            if (isSolidBlock(this.world.getBlockAt(dx, y, dz))) {
+                            const b = this.world.getBlockAt(dx, y, dz);
+                            if (isSolidBlock(b)) {
                                 startX = dx;
                                 startZ = dz;
-                                topY = y + 0.5;
+                                topY = TALL_BARRIER_BLOCKS.has(normalizeBlockType(b)) ? y + 1.0 : y + 0.5;
                                 break outer;
                             }
                         }
@@ -437,7 +440,7 @@ export class Player {
         const verticalHit = this.checkCollisions(nextPos, this.velocity.y <= 0);
         if (verticalHit) {
             if (this.velocity.y < 0) {
-                nextPos.y = verticalHit.y + 0.5;
+                nextPos.y = verticalHit.topY ?? (verticalHit.y + 0.5);
                 this.isGrounded = true;
             } else if (this.velocity.y > 0) {
                 nextPos.y = verticalHit.y - 0.5 - this.height;
@@ -973,7 +976,8 @@ export class Player {
                 spawn_blaze: { shell: 0xf59e0b, spot: 0xfef08a },
                 spawn_enderdragon: { shell: 0x18181b, spot: 0xc026d3 },
                 spawn_sirenhead: { shell: 0x4a2723, spot: 0x111114 },
-                spawn_househead: { shell: 0x4e3522, spot: 0xfde047 }
+                spawn_househead: { shell: 0x4e3522, spot: 0xfde047 },
+                spawn_pikachu: { shell: 0xfacc15, spot: 0xdc2626 }
             };
             const eggColors = SPAWN_EGG_COLORS[type] || { shell: 0xdcdcdc, spot: 0x990000 };
             const eggGroup = new THREE.Group();
@@ -1000,18 +1004,43 @@ export class Player {
             const baseType = normalizeBlockType(type);
             const instMesh = this.world.instancedMeshMap.get(baseType);
             if (instMesh) {
-                const heldDims = {
-                    rail: [0.09, 0.014, 0.09],
-                    powered_rail: [0.09, 0.014, 0.09],
-                    redstone: [0.08, 0.012, 0.08],
-                    saw: [0.08, 0.048, 0.08],
-                    pressure_plate: [0.08, 0.018, 0.08],
-                    button: [0.05, 0.026, 0.04],
-                    lever: [0.06, 0.036, 0.06]
-                }[baseType] || [0.08, 0.08, 0.08];
-                const geo = new THREE.BoxGeometry(heldDims[0], heldDims[1], heldDims[2]);
-                this.heldItem = new THREE.Mesh(geo, instMesh.material);
-                this.heldItem.userData.sharedMaterial = true;
+                if (baseType === 'fence') {
+                    const fenceGroup = new THREE.Group();
+                    const postGeo = new THREE.BoxGeometry(0.022, 0.09, 0.022);
+                    const railGeo = new THREE.BoxGeometry(0.012, 0.016, 0.095);
+                    const lPost = new THREE.Mesh(postGeo, instMesh.material);
+                    lPost.position.set(0, 0, -0.028);
+                    lPost.userData.sharedMaterial = true;
+                    const rPost = new THREE.Mesh(postGeo.clone(), instMesh.material);
+                    rPost.position.set(0, 0, 0.028);
+                    rPost.userData.sharedMaterial = true;
+                    const upperRail = new THREE.Mesh(railGeo, instMesh.material);
+                    upperRail.position.set(0, 0.022, 0);
+                    upperRail.userData.sharedMaterial = true;
+                    const lowerRail = new THREE.Mesh(railGeo.clone(), instMesh.material);
+                    lowerRail.position.set(0, -0.016, 0);
+                    lowerRail.userData.sharedMaterial = true;
+                    fenceGroup.add(lPost, rPost, upperRail, lowerRail);
+                    this.heldItem = fenceGroup;
+                } else if (baseType === 'wire') {
+                    const wireMat = this.world.auxMeshMap.get('wire_panel')?.material || instMesh.material;
+                    const geo = new THREE.BoxGeometry(0.016, 0.09, 0.095);
+                    this.heldItem = new THREE.Mesh(geo, wireMat);
+                    this.heldItem.userData.sharedMaterial = true;
+                } else {
+                    const heldDims = {
+                        rail: [0.09, 0.014, 0.09],
+                        powered_rail: [0.09, 0.014, 0.09],
+                        redstone: [0.08, 0.012, 0.08],
+                        saw: [0.08, 0.048, 0.08],
+                        pressure_plate: [0.08, 0.018, 0.08],
+                        button: [0.05, 0.026, 0.04],
+                        lever: [0.06, 0.036, 0.06]
+                    }[baseType] || [0.08, 0.08, 0.08];
+                    const geo = new THREE.BoxGeometry(heldDims[0], heldDims[1], heldDims[2]);
+                    this.heldItem = new THREE.Mesh(geo, instMesh.material);
+                    this.heldItem.userData.sharedMaterial = true;
+                }
                 this.heldItem.position.set(-0.02, 0.04, -0.06);
                 this.heldItem.rotation.set(0.2, 0.4, 0.1);
                 this.handContainer.add(this.heldItem);

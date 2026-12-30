@@ -401,6 +401,40 @@ class SoundManager {
         this.playNoise(0.08, 1200, 0.14);
     }
 
+    playElectricZapSound() {
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(1380, now);
+        osc1.frequency.exponentialRampToValueAtTime(340, now + 0.05);
+        osc1.frequency.setValueAtTime(920, now + 0.07);
+        osc1.frequency.exponentialRampToValueAtTime(190, now + 0.18);
+        gain1.gain.setValueAtTime(0.14, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.2);
+
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'square';
+        osc2.frequency.setValueAtTime(860, now);
+        osc2.frequency.exponentialRampToValueAtTime(220, now + 0.14);
+        gain2.gain.setValueAtTime(0.09, now);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now);
+        osc2.stop(now + 0.16);
+
+        this.playNoise(0.11, 0.16, 0.01);
+    }
+
     playMonsterRoarSound(variant = 'train') {
         this.init();
         if (!this.ctx) return;

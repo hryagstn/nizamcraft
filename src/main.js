@@ -1516,7 +1516,15 @@ function travelToDimension(targetDimension) {
     syncLaserBeams();
     if (hasGameStarted) {
         spawnInitialMobs();
-        if (currentDimension === 'end' && !game.mobs.some(m => m.type === 'enderdragon')) {
+        if (currentDimension === 'nether' && !game.mobs.some(m => m.type === 'blaze')) {
+            if (!isCharacterEnabled('blaze')) {
+                characterSettings.blaze = true;
+                saveCharacterSettings();
+                renderCharacterToggleUI();
+            }
+            game.mobs.push(new Blaze(14.0, 9.5, -2.0, scene, world, game));
+            game.mobs.push(new Blaze(16.0, 9.5, 3.0, scene, world, game));
+        } else if (currentDimension === 'end' && !game.mobs.some(m => m.type === 'enderdragon')) {
             if (!isCharacterEnabled('enderdragon')) {
                 characterSettings.enderdragon = true;
                 saveCharacterSettings();
@@ -1531,7 +1539,7 @@ function travelToDimension(targetDimension) {
         : (currentDimension === 'end' ? 'rgba(45, 212, 191, 0.45)' : 'rgba(56, 189, 248, 0.35)');
     flashScreen(flashColor, 120, 350);
     const arrivalMsg = currentDimension === 'nether'
-        ? 'Selamat datang di Dunia Nether! Masuki atau klik kanan portal untuk kembali.'
+        ? 'Selamat datang di Dunia Nether! Waspadai Blaze di benteng dan gunakan portal untuk kembali.'
         : (currentDimension === 'end'
             ? 'Selamat datang di Dunia The End! Kalahkan Ender Dragon dan kembali lewat Portal.'
             : 'Kembali ke Dunia Overworld!');
@@ -2181,6 +2189,9 @@ const SPAWN_EGG_DEFS = {
     spawn_househead: { mobType: 'househead', cls: HouseHead, yOffset: 0.5, roar: 'train', color: 0x78350f, message: 'House Head merayap muncul!' },
     spawn_pikachu: { mobType: 'pikachu', cls: Pikachu, yOffset: 0.5, roar: null, color: 0xfacc15, message: 'Pikachu (Teman) dipanggil!' },
     spawn_megatron: { mobType: 'megatron', cls: Megatron, yOffset: 0.5, roar: 'train', color: 0x9333ea, message: 'Megatron (Decepticon Boss) muncul!' },
+    spawn_chicken: { mobType: 'chicken', cls: Chicken, yOffset: 0.5, roar: null, color: 0xfef08a, message: 'Ayam dipanggil.' },
+    spawn_pig: { mobType: 'pig', cls: Pig, yOffset: 0.5, roar: null, color: 0xf472b6, message: 'Babi dipanggil.' },
+    spawn_cow: { mobType: 'cow', cls: Cow, yOffset: 0.5, roar: null, color: 0xa8a29e, message: 'Sapi dipanggil.' },
     spawn_redsun: { mobType: 'redsun', cls: RedSun, skyMinY: 12.0, roar: 'celestial', color: 0xff2a6d, message: 'Red Sun muncul di langit!' },
     spawn_lunarmoon: { mobType: 'lunarmoon', cls: LunarMoon, skyMinY: 12.0, roar: 'celestial', color: 0xef4444, message: 'Lunar Moon muncul di langit!' },
     spawn_cursedthomas: { mobType: 'cursedthomas', cls: CursedThomas, yOffset: 0.5, roar: 'train', color: 0x0ea5e9, message: 'Cursed Thomas dipanggil!' }

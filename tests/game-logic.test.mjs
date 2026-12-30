@@ -15,6 +15,7 @@ import {
     isBreakableBlock,
     stepFlightDoubleTap,
     cycleCameraMode,
+    getDimensionAutoSpawnTypes,
     checkGridAABB,
     rollUndergroundBlock,
     insertItemIntoSlots,
@@ -2462,4 +2463,42 @@ test('Megatron hostile boss matches Optimus height, carries Fusion Cannon, and f
         scene.remove(p.mesh);
         p.material?.dispose();
     }
+});
+
+test('Chicken, Pig, and Cow manual spawn eggs register uniquely and instantiate cleanly', async () => {
+    const { ITEM_CATALOG } = await import('../src/utils/icons.js');
+    const hotbarByType = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
+    for (const type of ['spawn_chicken', 'spawn_pig', 'spawn_cow']) {
+        assert.ok(hotbarByType.has(type), `Expected ${type} in HOTBAR_ITEMS`);
+        assert.ok(ITEM_CATALOG[type], `Expected ${type} in ITEM_CATALOG`);
+    }
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Chicken, Pig, Cow } = await import('../src/entities/mob.js');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    const mockGame = {
+        player: { position: new THREE.Vector3(0, 7, 0), velocity: new THREE.Vector3(), width: 0.6, height: 1.8, takeDamage() {} },
+        mobs: [],
+        particles: [],
+        arrows: [],
+        showNotification() {},
+        onMobDefeated() {}
+    };
+
+    const animals = [
+        new Chicken(0, 7, 0, scene, world, mockGame),
+        new Pig(2, 7, 0, scene, world, mockGame),
+        new Cow(4, 7, 0, scene, world, mockGame)
+    ];
+    assert.deepEqual(animals.map(a => a.type), ['chicken', 'pig', 'cow']);
+    for (const a of animals) a.cleanupMesh();
+
+    assert.deepEqual(getDimensionAutoSpawnTypes('nether'), ['blaze']);
+    assert.deepEqual(getDimensionAutoSpawnTypes('end'), ['enderdragon']);
+    assert.deepEqual(getDimensionAutoSpawnTypes('overworld'), []);
 });

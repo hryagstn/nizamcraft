@@ -1185,7 +1185,10 @@ export class Player {
                 spawn_sirenhead: { shell: 0x4a2723, spot: 0x111114 },
                 spawn_househead: { shell: 0x4e3522, spot: 0xfde047 },
                 spawn_pikachu: { shell: 0xfacc15, spot: 0xdc2626 },
-                spawn_megatron: { shell: 0x71717a, spot: 0x9333ea }
+                spawn_megatron: { shell: 0x71717a, spot: 0x9333ea },
+                spawn_chicken: { shell: 0xa1a1aa, spot: 0xdc2626 },
+                spawn_pig: { shell: 0xf472b6, spot: 0xbe185d },
+                spawn_cow: { shell: 0x44403c, spot: 0xe7e5e4 }
             };
             const eggColors = SPAWN_EGG_COLORS[type] || { shell: 0xdcdcdc, spot: 0x990000 };
             const eggGroup = new THREE.Group();

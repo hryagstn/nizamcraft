@@ -123,6 +123,12 @@ export function cycleCameraMode(currentMode) {
     return currentMode === 'third' ? 'first' : 'third';
 }
 
+export function getDimensionAutoSpawnTypes(dimension) {
+    if (dimension === 'nether') return ['blaze'];
+    if (dimension === 'end') return ['enderdragon'];
+    return [];
+}
+
 export function isSolidBlock(type) {
     if (!type) return false;
     return !PASSABLE_BLOCKS.has(normalizeBlockType(type));
@@ -1059,6 +1065,9 @@ export const HOTBAR_ITEMS = [
     { type: 'spawn_househead', label: 'House Head', key: '>', category: 'special', nameId: 'Telur House Head' },
     { type: 'spawn_pikachu', label: 'Pikachu', key: 'F14', category: 'special', nameId: 'Telur Pikachu' },
     { type: 'spawn_megatron', label: 'Megatron', key: 'F19', category: 'special', nameId: 'Telur Megatron' },
+    { type: 'spawn_chicken', label: 'Ayam', key: 'F20', category: 'special', nameId: 'Telur Ayam' },
+    { type: 'spawn_pig', label: 'Babi', key: 'F21', category: 'special', nameId: 'Telur Babi' },
+    { type: 'spawn_cow', label: 'Sapi', key: 'F22', category: 'special', nameId: 'Telur Sapi' },
     { type: 'netherrack', label: 'Netherrack', key: 'F17', category: 'nature', nameId: 'Netherrack' },
     { type: 'glowstone', label: 'Glowstone', key: 'Home', category: 'mineral', nameId: 'Glowstone' },
     { type: 'nether_brick', label: 'N. Brick', key: 'End', category: 'mineral', nameId: 'Bata Nether' },

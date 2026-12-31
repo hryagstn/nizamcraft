@@ -2888,30 +2888,25 @@ export function getBlockPreviewDataURL(type) {
 
 // Minecraft Steve pixel forearm texture (uses fillRect only for test canvas mock compatibility)
 textures.playerArm = createPixelTexture((ctx) => {
-    const base = '#c28d6b';
-    const mid = '#b47f5d';
-    const shade = '#a06c4b';
-    const deep = '#8c5a3c';
-    const sleeve = '#14b8b8';
-    const sleeveDark = '#0e8f8f';
+    const base = '#c58f6c';
+    const mid = '#b8805d';
+    const shade = '#a8714f';
+    const deep = '#966242';
+    const hi = '#cf9c7a';
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 16, 16);
     for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
-            const h = (x * 7 + y * 13) % 11;
+            const h = (x * 7 + y * 13) % 13;
             if (h === 0 || h === 1) ctx.fillStyle = shade;
             else if (h === 2 || h === 3 || h === 4) ctx.fillStyle = mid;
-            else if (h === 5) ctx.fillStyle = '#cf9c7a';
+            else if (h === 5) ctx.fillStyle = hi;
             else continue;
             ctx.fillRect(x, y, 1, 1);
         }
     }
     ctx.fillStyle = deep;
     ctx.fillRect(0, 14, 16, 2);
-    ctx.fillStyle = sleeve;
-    ctx.fillRect(0, 0, 16, 4);
-    ctx.fillStyle = sleeveDark;
-    ctx.fillRect(0, 3, 16, 1);
 });
 
 

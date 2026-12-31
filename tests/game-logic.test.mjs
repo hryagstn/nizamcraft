@@ -2684,21 +2684,31 @@ test('POV 1 hand stays visible and renders every held item consistently without 
     const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
 
     const p = Object.create(Player.prototype);
+    const handScene = new THREE.Scene();
     p.world = world;
     p.camera = camera;
     p.cameraMode = 'first';
-    p._baseHandPos = new THREE.Vector3(0.32, -0.30, -0.50);
-    p._baseHandRot = new THREE.Euler(0.18, -0.22, 0.12);
+    p._baseHandPos = new THREE.Vector3(0.58, -0.52, -1.02);
+    p._baseHandRot = new THREE.Euler(0, 0, 0);
     p.heldItem = null;
     p._heldItemType = undefined;
     p._heldItemEnchanted = false;
     p.avatarGroup = null;
-    p.initHand(scene);
+    p.initHand(scene, handScene);
+    assert.equal(p.handContainer.parent, handScene, 'Expected handContainer mounted in dedicated overlay handScene');
 
-    // Empty hand keeps arm visible and clears heldItem
+    // Empty hand keeps arm visible in bold diagonal pose and clears heldItem
     p.updateHeldItem(null, false);
     assert.equal(p.handMesh.visible, true);
     assert.equal(p.heldItem, null);
+
+    // Held block uses authentic Minecraft-scale isometric size (>= 0.3)
+    p.updateHeldItem('grass', false);
+    assert.equal(p.handMesh.visible, true);
+    const blockBox = new THREE.Box3().setFromObject(p.heldItem);
+    const blockSize = new THREE.Vector3();
+    blockBox.getSize(blockSize);
+    assert.ok(blockSize.x >= 0.3 && blockSize.y >= 0.3, `Expected Minecraft-scale held block >= 0.3, got (${blockSize.x}, ${blockSize.y})`);
 
     const samples = [
         'grass', 'bedrock', 'fence', 'wire',

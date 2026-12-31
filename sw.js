@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nizamcraft-cache-v36';
+const CACHE_NAME = 'nizamcraft-cache-v37';
 
 const LOCAL_ASSETS = [
     '/',

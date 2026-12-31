@@ -146,8 +146,8 @@ export class Player {
         this._equipAnim = 0;
         this._smoothEyeHeight = this.eyeHeight;
         this._smoothFov = 75;
-        this._baseHandPos = new THREE.Vector3(0.32, -0.30, -0.50);
-        this._baseHandRot = new THREE.Euler(0.18, -0.22, 0.12);
+        this._baseHandPos = new THREE.Vector3(0.58, -0.52, -1.02);
+        this._baseHandRot = new THREE.Euler(0, 0, 0);
         this.onFlightChange = null;
         this.onCameraModeChange = null;
         this.onSkinChange = null;
@@ -173,7 +173,7 @@ export class Player {
         this._heldItemEnchanted = false;
         this.isSwinging = false;
         this.swingTimer = 0;
-        this.swingDuration = 0.2;
+        this.swingDuration = 0.22;
         this.toastTimer = null;
         this.onBeforeRespawn = null;
 
@@ -1116,9 +1116,9 @@ export class Player {
 
         this._equipAnim = Math.max(0, this._equipAnim - dt * 5.5);
         if (this.handContainer) {
-            const bobX = Math.cos(this._bobPhase) * 0.028 * this._bobAmount;
-            const bobY = Math.abs(Math.sin(this._bobPhase)) * 0.032 * this._bobAmount;
-            const equipDrop = this._equipAnim * 0.14;
+            const bobX = -Math.cos(this._bobPhase) * 0.045 * this._bobAmount;
+            const bobY = -Math.abs(Math.sin(this._bobPhase)) * 0.045 * this._bobAmount;
+            const equipDrop = (this._equipAnim * this._equipAnim) * 0.42;
             if (this.isSwinging) {
                 this.swingTimer += dt;
                 if (this.swingTimer >= this.swingDuration) {
@@ -1130,17 +1130,17 @@ export class Player {
                     );
                     this.handContainer.rotation.copy(this._baseHandRot);
                 } else {
-                    const progress = this.swingTimer / this.swingDuration;
-                    const angle = Math.sin(progress * Math.PI) * 0.52;
+                    const progress = Math.min(1, this.swingTimer / this.swingDuration);
+                    const swingEase = Math.sin(Math.sqrt(progress) * Math.PI);
                     this.handContainer.position.set(
-                        this._baseHandPos.x - angle * 0.14 + bobX,
-                        this._baseHandPos.y - angle * 0.08 + bobY - equipDrop,
-                        this._baseHandPos.z + angle * 0.08
+                        this._baseHandPos.x - 0.28 * swingEase + bobX,
+                        this._baseHandPos.y + 0.12 * Math.sin(progress * Math.PI) + bobY - equipDrop,
+                        this._baseHandPos.z - 0.14 * swingEase
                     );
                     this.handContainer.rotation.set(
-                        this._baseHandRot.x + angle * 1.1,
-                        this._baseHandRot.y - angle * 0.5,
-                        this._baseHandRot.z - angle * 0.35
+                        this._baseHandRot.x - 0.62 * swingEase,
+                        this._baseHandRot.y + 0.52 * swingEase,
+                        this._baseHandRot.z + 0.30 * swingEase
                     );
                 }
             } else {
@@ -1377,19 +1377,24 @@ export class Player {
         });
     }
 
-    initHand(scene) {
+    initHand(scene, handScene = null) {
         this.handContainer = new THREE.Group();
         this.handContainer.position.copy(this._baseHandPos);
         this.handContainer.rotation.copy(this._baseHandRot);
 
-        const handGeo = new THREE.BoxGeometry(0.16, 0.16, 0.54);
+        const handGeo = new THREE.BoxGeometry(0.28, 0.28, 0.88);
         const handMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: textures.playerArm });
         const handMesh = new THREE.Mesh(handGeo, handMat);
-        handMesh.position.set(0.08, -0.06, 0.22);
+        handMesh.position.set(0.14, -0.10, 0.16);
+        handMesh.rotation.set(-0.46, 0.42, 0.34);
         this.handMesh = handMesh;
         this.handContainer.add(handMesh);
 
-        this.camera.add(this.handContainer);
+        if (handScene) {
+            handScene.add(this.handContainer);
+        } else {
+            this.camera.add(this.handContainer);
+        }
         scene.add(this.camera);
 
         this.initAvatar(scene);
@@ -1483,6 +1488,13 @@ export class Player {
         const nextEnch = Boolean(isEnchanted);
         if (this.handMesh) {
             this.handMesh.visible = true;
+            if (!nextType) {
+                this.handMesh.position.set(0.14, -0.10, 0.16);
+                this.handMesh.rotation.set(-0.46, 0.42, 0.34);
+            } else {
+                this.handMesh.position.set(0.22, -0.22, 0.24);
+                this.handMesh.rotation.set(-0.42, 0.36, 0.28);
+            }
         }
         if (this._heldItemType === nextType && this._heldItemEnchanted === nextEnch) {
             return;
@@ -1552,7 +1564,8 @@ export class Player {
 
             group.add(receiver, barrel, muzzle, hazardBand, uraniumCore, scopeRail, scopeLens, grip, stock);
             this.heldItem = group;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.4);
+            this.heldItem.position.set(-0.06, 0.16, -0.08);
             this.heldItem.rotation.set(0.05, 0.08, 0);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('sword_')) {
@@ -1580,7 +1593,8 @@ export class Player {
 
             group.add(blade, guard, grip);
             this.heldItem = group;
-            this.heldItem.position.set(-0.04, 0.06, -0.11);
+            this.heldItem.scale.setScalar(2.4);
+            this.heldItem.position.set(-0.06, 0.18, -0.08);
             this.heldItem.rotation.set(-0.35, 0.3, 0);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('pickaxe_')) {
@@ -1606,14 +1620,16 @@ export class Player {
 
             group.add(stick, head);
             this.heldItem = group;
-            this.heldItem.position.set(-0.04, 0.04, -0.11);
+            this.heldItem.scale.setScalar(2.4);
+            this.heldItem.position.set(-0.06, 0.16, -0.08);
             this.heldItem.rotation.set(-0.3, 0.35, 0);
             this.handContainer.add(this.heldItem);
         } else if (type === 'stick') {
             const stickMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
             const stick = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.17, 0.016), stickMat);
             this.heldItem = stick;
-            this.heldItem.position.set(-0.04, 0.06, -0.10);
+            this.heldItem.scale.setScalar(2.4);
+            this.heldItem.position.set(-0.06, 0.16, -0.08);
             this.heldItem.rotation.set(-0.35, 0.25, 0.2);
             this.handContainer.add(this.heldItem);
         } else if (type === 'golden_apple') {
@@ -1634,7 +1650,8 @@ export class Player {
             leaf.position.set(0.02, 0.055, 0);
             appleGroup.add(fruit, stem, leaf);
             this.heldItem = appleGroup;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.18, 0.38, 0.08);
             this.handContainer.add(this.heldItem);
         } else if (type === 'coal') {
@@ -1642,7 +1659,8 @@ export class Player {
                 new THREE.BoxGeometry(0.075, 0.065, 0.06),
                 new THREE.MeshLambertMaterial({ color: 0x262626 })
             );
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.2, 0.4, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'iron_ingot' || type === 'gold_ingot') {
@@ -1650,7 +1668,8 @@ export class Player {
                 new THREE.BoxGeometry(0.095, 0.036, 0.055),
                 new THREE.MeshLambertMaterial({ color: type === 'gold_ingot' ? 0xfbbf24 : 0xe2e8f0 })
             );
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.2, 0.45, 0.1);
             this.handContainer.add(this.heldItem);
         } else if (
@@ -1673,14 +1692,16 @@ export class Player {
                     ? [0.10, 0.10, 0.05]
                     : (type.startsWith('leggings_') ? [0.085, 0.10, 0.045] : [0.09, 0.055, 0.075]));
             this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(armorDims[0], armorDims[1], armorDims[2]), armorMat);
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.18, 0.42, 0.08);
             this.handContainer.add(this.heldItem);
         } else if (type === 'lapis') {
             const lapisMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
             const gem = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.025), lapisMat);
             this.heldItem = gem;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.2, 0.4, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'book' || type === 'enchanted_book') {
@@ -1697,7 +1718,8 @@ export class Player {
             group.add(cover, pages);
 
             this.heldItem = group;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.25, 0.45, 0.1);
             this.handContainer.add(this.heldItem);
         } else if (type === 'eye_of_ender') {
@@ -1708,7 +1730,8 @@ export class Player {
             });
             const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.065), eyeMat);
             this.heldItem = eyeMesh;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.25, 0.45, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'hand_drill') {
@@ -1743,7 +1766,8 @@ export class Player {
 
             drillGroup.add(body, handle, chuck, bitGroup);
             this.heldItem = drillGroup;
-            this.heldItem.position.set(-0.04, 0.04, -0.10);
+            this.heldItem.scale.setScalar(2.4);
+            this.heldItem.position.set(-0.06, 0.16, -0.08);
             this.heldItem.rotation.set(0.08, 0.1, 0);
             this.handContainer.add(this.heldItem);
         } else if (type === 'minecart') {
@@ -1761,7 +1785,8 @@ export class Player {
             right.position.set(0.034, 0.02, 0);
             cartGroup.add(base, front, back, left, right);
             this.heldItem = cartGroup;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.2, 0.4, 0.1);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('spawn_')) {
@@ -1818,7 +1843,8 @@ export class Player {
             spotMat.dispose();
 
             this.heldItem = eggGroup;
-            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.scale.setScalar(2.3);
+            this.heldItem.position.set(-0.06, 0.14, -0.08);
             this.heldItem.rotation.set(0.2, 0.4, 0.1);
             this.handContainer.add(this.heldItem);
         } else {
@@ -1842,28 +1868,30 @@ export class Player {
                     lowerRail.position.set(0, -0.016, 0);
                     lowerRail.userData.sharedMaterial = true;
                     fenceGroup.add(lPost, rPost, upperRail, lowerRail);
+                    fenceGroup.scale.setScalar(3.2);
                     this.heldItem = fenceGroup;
                 } else if (baseType === 'wire') {
                     const wireMat = this.world.auxMeshMap.get('wire_panel')?.material || instMesh.material;
                     const geo = new THREE.BoxGeometry(0.016, 0.09, 0.095);
                     this.heldItem = new THREE.Mesh(geo, wireMat);
+                    this.heldItem.scale.setScalar(3.2);
                     this.heldItem.userData.sharedMaterial = true;
                 } else {
                     const heldDims = {
-                        rail: [0.11, 0.016, 0.11],
-                        powered_rail: [0.11, 0.016, 0.11],
-                        redstone: [0.10, 0.014, 0.10],
-                        saw: [0.10, 0.056, 0.10],
-                        pressure_plate: [0.10, 0.022, 0.10],
-                        button: [0.06, 0.032, 0.05],
-                        lever: [0.075, 0.045, 0.075]
-                    }[baseType] || [0.11, 0.11, 0.11];
+                        rail: [0.35, 0.05, 0.35],
+                        powered_rail: [0.35, 0.05, 0.35],
+                        redstone: [0.32, 0.045, 0.32],
+                        saw: [0.32, 0.18, 0.32],
+                        pressure_plate: [0.32, 0.07, 0.32],
+                        button: [0.19, 0.10, 0.16],
+                        lever: [0.24, 0.14, 0.24]
+                    }[baseType] || [0.36, 0.36, 0.36];
                     const geo = new THREE.BoxGeometry(heldDims[0], heldDims[1], heldDims[2]);
                     this.heldItem = new THREE.Mesh(geo, instMesh.material);
                     this.heldItem.userData.sharedMaterial = true;
                 }
-                this.heldItem.position.set(-0.04, 0.05, -0.10);
-                this.heldItem.rotation.set(0.2, 0.4, 0.1);
+                this.heldItem.position.set(-0.08, 0.14, -0.06);
+                this.heldItem.rotation.set(0.18, Math.PI / 4, 0.04);
                 this.handContainer.add(this.heldItem);
             } else {
                 const fallbackMat = new THREE.MeshLambertMaterial({
@@ -1872,7 +1900,8 @@ export class Player {
                     emissiveIntensity: glintIntensity
                 });
                 this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), fallbackMat);
-                this.heldItem.position.set(-0.04, 0.05, -0.10);
+                this.heldItem.scale.setScalar(2.3);
+                this.heldItem.position.set(-0.06, 0.14, -0.08);
                 this.heldItem.rotation.set(0.2, 0.4, 0.1);
                 this.handContainer.add(this.heldItem);
             }

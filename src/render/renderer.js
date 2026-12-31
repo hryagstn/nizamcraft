@@ -5,6 +5,9 @@ export class GameRenderer {
     constructor() {
         this.scene = null;
         this.camera = null;
+        this.handScene = null;
+        this.handCamera = null;
+        this.handLights = {};
         this.renderer = null;
         this.lights = {};
         this.cloudGroup = null;
@@ -46,6 +49,7 @@ export class GameRenderer {
         // 4. Setup lighting (Ambient + Directional with shadows)
         this.setupLights();
         this.setupClouds();
+        this.setupHandOverlay();
 
         // 5. Setup Window Resize Handler
         window.addEventListener('resize', this.onWindowResize.bind(this));
@@ -115,9 +119,27 @@ export class GameRenderer {
         this.lights.directional = dirLight;
     }
 
+    setupHandOverlay() {
+        this.handScene = new THREE.Scene();
+        this.handCamera = new THREE.PerspectiveCamera(
+            70,
+            window.innerWidth / window.innerHeight,
+            0.01,
+            20
+        );
+        this.handLights.ambient = new THREE.AmbientLight(0xffffff, 0.55);
+        this.handLights.directional = new THREE.DirectionalLight(0xffffff, 0.85);
+        this.handLights.directional.position.set(3, 6, 4);
+        this.handScene.add(this.handLights.ambient, this.handLights.directional);
+    }
+
     onWindowResize() {
         this.camera.aspect = window.innerWidth / window.innerHeight;
         this.camera.updateProjectionMatrix();
+        if (this.handCamera) {
+            this.handCamera.aspect = window.innerWidth / window.innerHeight;
+            this.handCamera.updateProjectionMatrix();
+        }
         this.renderer.setSize(window.innerWidth, window.innerHeight);
     }
 
@@ -142,13 +164,28 @@ export class GameRenderer {
             this.lights.directional.color.setHex(isNether ? 0xffb480 : (isEnd ? 0xe9d5ff : 0xffffff));
             this.lights.directional.intensity = isNether ? 0.78 : (isEnd ? 0.85 : 0.8);
         }
+        if (this.handLights.ambient) {
+            this.handLights.ambient.color.setHex(isNether ? 0xffb088 : (isEnd ? 0xd8b4fe : 0xffffff));
+            this.handLights.ambient.intensity = isNether ? 0.65 : (isEnd ? 0.62 : 0.55);
+        }
+        if (this.handLights.directional) {
+            this.handLights.directional.color.setHex(isNether ? 0xffc090 : (isEnd ? 0xe9d5ff : 0xffffff));
+            this.handLights.directional.intensity = isNether ? 0.82 : (isEnd ? 0.88 : 0.85);
+        }
     }
 
     render() {
         this.onBeforeRender?.();
         try {
             this.renderer.render(this.scene, this.camera);
+            if (this.handScene && this.handCamera && this.handScene.children.some(c => c.visible && c.isGroup)) {
+                this.renderer.autoClear = false;
+                this.renderer.clearDepth();
+                this.renderer.render(this.handScene, this.handCamera);
+                this.renderer.autoClear = true;
+            }
         } finally {
+            this.renderer.autoClear = true;
             this.onAfterRender?.();
         }
     }

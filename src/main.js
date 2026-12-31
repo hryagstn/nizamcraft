@@ -203,7 +203,7 @@ world.game = game;
 
 const player = new Player(camera, renderer.domElement, world);
 game.player = player;
-player.initHand(scene);
+player.initHand(scene, gameRenderer.handScene);
 
 // Game Mode State: 'freeplay' | 'survival' (One Block) | 'skyblock'
 const GAME_MODE_STORAGE_KEY = 'nizamcraft-mode';

@@ -961,6 +961,7 @@ function buildHotbarDOM() {
 
 function syncHeldVisual() {
     const held = getActiveHeldItem();
+    selectedBlockType = held.type || null;
     const enchanted = hasAnyEnchant(held);
     player.updateHeldItem(held.type, enchanted);
 
@@ -3410,8 +3411,8 @@ function updateInventoryUI() {
     updateArmorUI();
     if (isSurvivalRulesMode()) {
         buildHotbarDOM();
-        syncHeldVisual();
     }
+    syncHeldVisual();
 }
 
 function handleSlotClick(source, index) {

@@ -2673,3 +2673,54 @@ test('smooth camera damping, sprint double-tap, hunger/regen, icon half states, 
     mockPlayer.adjustOrbitZoom(20);
     assert.equal(mockPlayer._orbitZoomOffset, 3.5);
 });
+
+test('POV 1 hand stays visible and renders every held item consistently without unnecessary rebuilds', async () => {
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Player } = await import('../src/player/player.js');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
+
+    const p = Object.create(Player.prototype);
+    p.world = world;
+    p.camera = camera;
+    p.cameraMode = 'first';
+    p._baseHandPos = new THREE.Vector3(0.32, -0.30, -0.50);
+    p._baseHandRot = new THREE.Euler(0.18, -0.22, 0.12);
+    p.heldItem = null;
+    p._heldItemType = undefined;
+    p._heldItemEnchanted = false;
+    p.avatarGroup = null;
+    p.initHand(scene);
+
+    // Empty hand keeps arm visible and clears heldItem
+    p.updateHeldItem(null, false);
+    assert.equal(p.handMesh.visible, true);
+    assert.equal(p.heldItem, null);
+
+    const samples = [
+        'grass', 'bedrock', 'fence', 'wire',
+        'sword_diamond', 'pickaxe_iron', 'bow', 'hand_drill',
+        'golden_apple', 'coal', 'iron_ingot', 'gold_ingot',
+        'lapis', 'enchanted_book', 'spawn_pikachu', 'chestplate_diamond'
+    ];
+    for (const itemType of samples) {
+        p.updateHeldItem(itemType, itemType === 'sword_diamond');
+        assert.equal(p.handMesh.visible, true, `Expected handMesh visible while holding ${itemType}`);
+        assert.ok(p.heldItem, `Expected heldItem mesh for ${itemType}`);
+        assert.equal(p.heldItem.parent, p.handContainer, `Expected ${itemType} attached to handContainer`);
+    }
+
+    // Re-applying identical (type, isEnchanted) does not rebuild the mesh
+    p.updateHeldItem('grass', false);
+    const prevHeld = p.heldItem;
+    p.updateHeldItem('grass', false);
+    assert.equal(p.heldItem, prevHeld, 'Expected heldItem reused when type & enchant unchanged');
+
+    // Clearing back to empty hand leaves arm visible
+    p.updateHeldItem(null, false);
+    assert.equal(p.handMesh.visible, true);
+    assert.equal(p.heldItem, null);
+});

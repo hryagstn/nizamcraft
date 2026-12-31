@@ -169,6 +169,8 @@ export class Player {
 
         this.handContainer = null;
         this.heldItem = null;
+        this._heldItemType = undefined;
+        this._heldItemEnchanted = false;
         this.isSwinging = false;
         this.swingTimer = 0;
         this.swingDuration = 0.2;
@@ -1383,7 +1385,7 @@ export class Player {
         const handGeo = new THREE.BoxGeometry(0.16, 0.16, 0.54);
         const handMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: textures.playerArm });
         const handMesh = new THREE.Mesh(handGeo, handMat);
-        handMesh.position.set(0.06, -0.02, 0.14);
+        handMesh.position.set(0.08, -0.06, 0.22);
         this.handMesh = handMesh;
         this.handContainer.add(handMesh);
 
@@ -1477,6 +1479,17 @@ export class Player {
     updateHeldItem(type, isEnchanted = false) {
         if (!this.handContainer) return;
 
+        const nextType = type || null;
+        const nextEnch = Boolean(isEnchanted);
+        if (this.handMesh) {
+            this.handMesh.visible = true;
+        }
+        if (this._heldItemType === nextType && this._heldItemEnchanted === nextEnch) {
+            return;
+        }
+        this._heldItemType = nextType;
+        this._heldItemEnchanted = nextEnch;
+
         if (this.heldItem) {
             this.handContainer.remove(this.heldItem);
             this.disposeHeldObject(this.heldItem);
@@ -1484,11 +1497,10 @@ export class Player {
         }
         this.drillBitMesh = null;
         this._equipAnim = 1.0;
-        if (this.handMesh) {
-            this.handMesh.visible = !type;
-        }
 
-        if (!type) return;
+        if (!nextType) return;
+        type = nextType;
+        isEnchanted = nextEnch;
 
         const glintEmissive = isEnchanted ? new THREE.Color(0x9d4edd) : new THREE.Color(0x000000);
         const glintIntensity = isEnchanted ? 0.55 : 0;
@@ -1540,7 +1552,7 @@ export class Player {
 
             group.add(receiver, barrel, muzzle, hazardBand, uraniumCore, scopeRail, scopeLens, grip, stock);
             this.heldItem = group;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.05, 0.08, 0);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('sword_')) {
@@ -1568,7 +1580,7 @@ export class Player {
 
             group.add(blade, guard, grip);
             this.heldItem = group;
-            this.heldItem.position.set(-0.03, 0.04, -0.07);
+            this.heldItem.position.set(-0.04, 0.06, -0.11);
             this.heldItem.rotation.set(-0.35, 0.3, 0);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('pickaxe_')) {
@@ -1594,21 +1606,81 @@ export class Player {
 
             group.add(stick, head);
             this.heldItem = group;
-            this.heldItem.position.set(-0.03, 0.02, -0.07);
+            this.heldItem.position.set(-0.04, 0.04, -0.11);
             this.heldItem.rotation.set(-0.3, 0.35, 0);
             this.handContainer.add(this.heldItem);
         } else if (type === 'stick') {
             const stickMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
             const stick = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.17, 0.016), stickMat);
             this.heldItem = stick;
-            this.heldItem.position.set(-0.02, 0.05, -0.06);
+            this.heldItem.position.set(-0.04, 0.06, -0.10);
             this.heldItem.rotation.set(-0.35, 0.25, 0.2);
+            this.handContainer.add(this.heldItem);
+        } else if (type === 'golden_apple') {
+            const appleGroup = new THREE.Group();
+            const fruit = new THREE.Mesh(
+                new THREE.BoxGeometry(0.085, 0.085, 0.085),
+                new THREE.MeshLambertMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.28 })
+            );
+            const stem = new THREE.Mesh(
+                new THREE.BoxGeometry(0.014, 0.03, 0.014),
+                new THREE.MeshLambertMaterial({ color: 0x6b3a12 })
+            );
+            stem.position.set(0, 0.055, 0);
+            const leaf = new THREE.Mesh(
+                new THREE.BoxGeometry(0.03, 0.014, 0.02),
+                new THREE.MeshLambertMaterial({ color: 0x22c55e })
+            );
+            leaf.position.set(0.02, 0.055, 0);
+            appleGroup.add(fruit, stem, leaf);
+            this.heldItem = appleGroup;
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.rotation.set(0.18, 0.38, 0.08);
+            this.handContainer.add(this.heldItem);
+        } else if (type === 'coal') {
+            this.heldItem = new THREE.Mesh(
+                new THREE.BoxGeometry(0.075, 0.065, 0.06),
+                new THREE.MeshLambertMaterial({ color: 0x262626 })
+            );
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.rotation.set(0.2, 0.4, 0.15);
+            this.handContainer.add(this.heldItem);
+        } else if (type === 'iron_ingot' || type === 'gold_ingot') {
+            this.heldItem = new THREE.Mesh(
+                new THREE.BoxGeometry(0.095, 0.036, 0.055),
+                new THREE.MeshLambertMaterial({ color: type === 'gold_ingot' ? 0xfbbf24 : 0xe2e8f0 })
+            );
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.rotation.set(0.2, 0.45, 0.1);
+            this.handContainer.add(this.heldItem);
+        } else if (
+            type.startsWith('helmet_') ||
+            type.startsWith('chestplate_') ||
+            type.startsWith('leggings_') ||
+            type.startsWith('boots_')
+        ) {
+            const armorColor = type.includes('diamond')
+                ? 0x38bdf8
+                : (type.includes('gold') ? 0xfbbf24 : 0xd4d4d8);
+            const armorMat = new THREE.MeshLambertMaterial({
+                color: armorColor,
+                emissive: glintEmissive,
+                emissiveIntensity: glintIntensity
+            });
+            const armorDims = type.startsWith('helmet_')
+                ? [0.09, 0.075, 0.09]
+                : (type.startsWith('chestplate_')
+                    ? [0.10, 0.10, 0.05]
+                    : (type.startsWith('leggings_') ? [0.085, 0.10, 0.045] : [0.09, 0.055, 0.075]));
+            this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(armorDims[0], armorDims[1], armorDims[2]), armorMat);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
+            this.heldItem.rotation.set(0.18, 0.42, 0.08);
             this.handContainer.add(this.heldItem);
         } else if (type === 'lapis') {
             const lapisMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
             const gem = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.025), lapisMat);
             this.heldItem = gem;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.2, 0.4, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'book' || type === 'enchanted_book') {
@@ -1625,7 +1697,7 @@ export class Player {
             group.add(cover, pages);
 
             this.heldItem = group;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.25, 0.45, 0.1);
             this.handContainer.add(this.heldItem);
         } else if (type === 'eye_of_ender') {
@@ -1636,7 +1708,7 @@ export class Player {
             });
             const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.065), eyeMat);
             this.heldItem = eyeMesh;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.25, 0.45, 0.15);
             this.handContainer.add(this.heldItem);
         } else if (type === 'hand_drill') {
@@ -1671,7 +1743,7 @@ export class Player {
 
             drillGroup.add(body, handle, chuck, bitGroup);
             this.heldItem = drillGroup;
-            this.heldItem.position.set(-0.02, 0.03, -0.06);
+            this.heldItem.position.set(-0.04, 0.04, -0.10);
             this.heldItem.rotation.set(0.08, 0.1, 0);
             this.handContainer.add(this.heldItem);
         } else if (type === 'minecart') {
@@ -1689,7 +1761,7 @@ export class Player {
             right.position.set(0.034, 0.02, 0);
             cartGroup.add(base, front, back, left, right);
             this.heldItem = cartGroup;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.2, 0.4, 0.1);
             this.handContainer.add(this.heldItem);
         } else if (type.startsWith('spawn_')) {
@@ -1746,7 +1818,7 @@ export class Player {
             spotMat.dispose();
 
             this.heldItem = eggGroup;
-            this.heldItem.position.set(-0.02, 0.04, -0.06);
+            this.heldItem.position.set(-0.04, 0.05, -0.10);
             this.heldItem.rotation.set(0.2, 0.4, 0.1);
             this.handContainer.add(this.heldItem);
         } else {
@@ -1778,19 +1850,29 @@ export class Player {
                     this.heldItem.userData.sharedMaterial = true;
                 } else {
                     const heldDims = {
-                        rail: [0.09, 0.014, 0.09],
-                        powered_rail: [0.09, 0.014, 0.09],
-                        redstone: [0.08, 0.012, 0.08],
-                        saw: [0.08, 0.048, 0.08],
-                        pressure_plate: [0.08, 0.018, 0.08],
-                        button: [0.05, 0.026, 0.04],
-                        lever: [0.06, 0.036, 0.06]
-                    }[baseType] || [0.08, 0.08, 0.08];
+                        rail: [0.11, 0.016, 0.11],
+                        powered_rail: [0.11, 0.016, 0.11],
+                        redstone: [0.10, 0.014, 0.10],
+                        saw: [0.10, 0.056, 0.10],
+                        pressure_plate: [0.10, 0.022, 0.10],
+                        button: [0.06, 0.032, 0.05],
+                        lever: [0.075, 0.045, 0.075]
+                    }[baseType] || [0.11, 0.11, 0.11];
                     const geo = new THREE.BoxGeometry(heldDims[0], heldDims[1], heldDims[2]);
                     this.heldItem = new THREE.Mesh(geo, instMesh.material);
                     this.heldItem.userData.sharedMaterial = true;
                 }
-                this.heldItem.position.set(-0.02, 0.04, -0.06);
+                this.heldItem.position.set(-0.04, 0.05, -0.10);
+                this.heldItem.rotation.set(0.2, 0.4, 0.1);
+                this.handContainer.add(this.heldItem);
+            } else {
+                const fallbackMat = new THREE.MeshLambertMaterial({
+                    color: 0xd4d4d8,
+                    emissive: glintEmissive,
+                    emissiveIntensity: glintIntensity
+                });
+                this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), fallbackMat);
+                this.heldItem.position.set(-0.04, 0.05, -0.10);
                 this.heldItem.rotation.set(0.2, 0.4, 0.1);
                 this.handContainer.add(this.heldItem);
             }

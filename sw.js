@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nizamcraft-cache-v40';
+const CACHE_NAME = 'nizamcraft-cache-v41';
 
 const LOCAL_ASSETS = [
     '/',
@@ -16,6 +16,7 @@ const LOCAL_ASSETS = [
     '/src/utils/noise.js',
     '/src/utils/textures.js',
     '/src/utils/gameData.js',
+    '/src/utils/openWorld.js',
     '/src/utils/icons.js',
     '/src/assets/icon.svg'
 ];

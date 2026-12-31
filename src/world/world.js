@@ -146,7 +146,7 @@ const TRANSPARENT_BASE_TYPES = new Set([
 ]);
 
 export class World {
-    constructor(scene) {
+    constructor(scene, { skipInitialTerrain = false } = {}) {
         this.scene = scene;
 
         // World Dimensions (96x24x96)
@@ -200,7 +200,7 @@ export class World {
         this.cropParticleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
 
         this.boundGetBlockAt = this.getBlockAt.bind(this);
-        this.init();
+        this.init(skipInitialTerrain);
     }
 
     _chunkKey(cx, cz) {
@@ -342,7 +342,7 @@ export class World {
         return checkGridAABB(this.boundGetBlockAt, x, y, z, radius, height, yFromCenter, preferTop);
     }
 
-    init() {
+    init(skipInitialTerrain = false) {
         const grassSideMat = new THREE.MeshLambertMaterial({ map: textures.grassSide });
         const grassTopMat = new THREE.MeshLambertMaterial({ map: textures.grassTop });
         const dirtMat = new THREE.MeshLambertMaterial({ map: textures.dirt });
@@ -804,9 +804,11 @@ export class World {
         this.highlightBox.visible = false;
         this.scene.add(this.highlightBox);
 
-        this.loadedFromSave = this.load();
-        if (!this.loadedFromSave) {
-            this.generateTerrain();
+        if (!skipInitialTerrain) {
+            this.loadedFromSave = this.load();
+            if (!this.loadedFromSave) {
+                this.generateTerrain();
+            }
         }
     }
 
@@ -1943,15 +1945,13 @@ export class World {
         }
     }
 
-    reset(mode = 'freeplay', storageKey = 'nizamcraft-save') {
-        if (mode === 'openworld') {
-            this.generateOpenWorld();
-        } else if (mode === 'survival') {
+    reset(mode = 'openworld', storageKey = 'nizamcraft-save-openworld') {
+        if (mode === 'survival') {
             this.generateOneBlockTerrain('grass');
         } else if (mode === 'skyblock') {
             this.generateSkyblockTerrain();
         } else {
-            this.generateTerrain();
+            this.generateOpenWorld();
         }
         this.save(storageKey);
     }

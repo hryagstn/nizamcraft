@@ -261,11 +261,6 @@ body:not(.in-game) #pov-orbit-bar {
     background: var(--mc-btn-hover);
 }
 
-.mode-pill-btn.active {
-    background: var(--mc-green);
-    color: #ffffff;
-}
-
 .mode-pill-btn.survival-active {
     background: #5a7d1e;
     color: #ffffa0;

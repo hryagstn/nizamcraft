@@ -1540,12 +1540,15 @@ test('Steve, Alex, Sandworm, and Optimus register factions, textures, eggs, and 
 });
 
 test('Game Mode selector & Minecraft One Block Survival helpers isolate saves and progress phases', async () => {
-    const freeKeys = getModeStorageKeys(GAME_MODES.FREEPLAY);
+    assert.deepEqual(Object.values(GAME_MODES), ['openworld', 'skyblock', 'survival']);
+    assert.equal(GAME_MODES.FREEPLAY, undefined);
+    const openKeys = getModeStorageKeys(GAME_MODES.OPENWORLD);
     const survKeys = getModeStorageKeys(GAME_MODES.SURVIVAL);
-    assert.equal(freeKeys.world, 'nizamcraft-save');
+    assert.equal(openKeys.world, 'nizamcraft-save-openworld');
+    assert.equal(getModeStorageKeys('freeplay').world, 'nizamcraft-save-openworld');
     assert.equal(survKeys.world, 'nizamcraft-save-survival');
-    assert.notEqual(freeKeys.player, survKeys.player);
-    assert.notEqual(freeKeys.chests, survKeys.chests);
+    assert.notEqual(openKeys.player, survKeys.player);
+    assert.notEqual(openKeys.chests, survKeys.chests);
 
     assert.equal(ONE_BLOCK_PHASES.length, 5);
     assert.equal(getOneBlockPhase(0).name, 'Dataran');
@@ -1582,7 +1585,8 @@ test('Game Mode selector & Minecraft One Block Survival helpers isolate saves an
     try {
         const scene = new THREE.Scene();
         const world = new World(scene);
-        world.save(freeKeys.world);
+        world.generateOpenWorld(4242);
+        world.save(openKeys.world);
 
         world.generateOneBlockTerrain('grass');
         assert.equal(world.getBlockAt(ONE_BLOCK_POS.x, ONE_BLOCK_POS.y, ONE_BLOCK_POS.z), 'grass');
@@ -1591,10 +1595,11 @@ test('Game Mode selector & Minecraft One Block Survival helpers isolate saves an
         assert.equal(world.getBlockAt(0, 6, 1), null);
         world.save(survKeys.world);
 
-        // Reloading Free Play must still have full terrain, untouched by Survival One Block save
-        assert.equal(world.load(freeKeys.world), true);
+        // Reloading Open World must restore infinite terrain untouched by Survival One Block save
+        assert.equal(world.load(openKeys.world), true);
+        assert.equal(world.isInfinite, true);
         assert.equal(world.getBlockAt(1, 6, 0), 'grass');
-        assert.equal(world.getBlockAt(0, 0, 0), 'obsidian');
+        assert.equal(world.getBlockAt(0, 0, 0), 'bedrock');
 
         // Reloading Survival returns strictly the One Block
         assert.equal(world.load(survKeys.world), true);
@@ -1773,7 +1778,7 @@ test('SkyBlock mode generates L-shaped island, tree, starter chest with Lava+Wat
     assert.equal(GAME_MODES.SKYBLOCK, 'skyblock');
     assert.equal(isSurvivalLikeMode(GAME_MODES.SKYBLOCK), true);
     assert.equal(isSurvivalLikeMode(GAME_MODES.SURVIVAL), true);
-    assert.equal(isSurvivalLikeMode(GAME_MODES.FREEPLAY), false);
+    assert.equal(isSurvivalLikeMode(GAME_MODES.OPENWORLD), false);
 
     const skyKeys = getModeStorageKeys(GAME_MODES.SKYBLOCK);
     assert.equal(skyKeys.world, 'nizamcraft-save-skyblock');
@@ -1997,9 +2002,9 @@ test('Enderman, Blaze, Ender Dragon, End Portal Frame ring, Nether dimension, an
     assert.equal(findNetherPortalFrame(world.boundGetBlockAt, 10, 11, 0), null, 'Broken top frame should return null');
 
     // Nether terrain & storage isolation
-    const netherKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'nether');
-    const overKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'overworld');
-    assert.equal(netherKeys.world, 'nizamcraft-save-nether');
+    const netherKeys = getModeStorageKeys(GAME_MODES.OPENWORLD, 'nether');
+    const overKeys = getModeStorageKeys(GAME_MODES.OPENWORLD, 'overworld');
+    assert.equal(netherKeys.world, 'nizamcraft-save-openworld-nether');
     assert.equal(netherKeys.player, overKeys.player, 'Player inventory carries between Overworld and Nether');
 
     world.generateNetherTerrain();
@@ -2131,9 +2136,9 @@ test('Sandworm burrows underground, End dimension/End Stone work, SirenHead & Ho
     const smallNether = findNetherPortalFrame(world.boundGetBlockAt, 10, 11, 0);
     assert.ok(smallNether && smallNether.interior.length === 4, 'Expected flexible 2x2 interior Nether Portal frame to validate');
 
-    const endKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'end');
-    const overKeys = getModeStorageKeys(GAME_MODES.FREEPLAY, 'overworld');
-    assert.equal(endKeys.world, 'nizamcraft-save-end');
+    const endKeys = getModeStorageKeys(GAME_MODES.OPENWORLD, 'end');
+    const overKeys = getModeStorageKeys(GAME_MODES.OPENWORLD, 'overworld');
+    assert.equal(endKeys.world, 'nizamcraft-save-openworld-end');
     assert.equal(endKeys.player, overKeys.player);
 
     world.generateEndTerrain();

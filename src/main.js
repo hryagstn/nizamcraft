@@ -201,25 +201,24 @@ const scene = gameRenderer.scene;
 const camera = gameRenderer.camera;
 const renderer = gameRenderer.renderer;
 
-const world = new World(scene);
+const world = new World(scene, { skipInitialTerrain: true });
 world.game = game;
 
 const player = new Player(camera, renderer.domElement, world);
 game.player = player;
 player.initHand(scene, gameRenderer.handScene);
 
-// Game Mode State: 'freeplay' | 'survival' (One Block) | 'skyblock'
+// Game Mode State: 'openworld' | 'skyblock' | 'survival' (One Block)
 const GAME_MODE_STORAGE_KEY = 'nizamcraft-mode';
 
 function loadSavedGameMode() {
     try {
         const saved = localStorage.getItem(GAME_MODE_STORAGE_KEY);
-        if (saved === GAME_MODES.OPENWORLD) return GAME_MODES.OPENWORLD;
         if (saved === GAME_MODES.SURVIVAL) return GAME_MODES.SURVIVAL;
         if (saved === GAME_MODES.SKYBLOCK) return GAME_MODES.SKYBLOCK;
-        return GAME_MODES.FREEPLAY;
+        return GAME_MODES.OPENWORLD;
     } catch {
-        return GAME_MODES.FREEPLAY;
+        return GAME_MODES.OPENWORLD;
     }
 }
 
@@ -634,10 +633,9 @@ function syncModeUI() {
     document.querySelectorAll('#game-mode-switch .mode-pill-btn').forEach(btn => {
         const btnMode = btn.getAttribute('data-mode');
         const isCurrent = btnMode === gameMode;
-        btn.classList.toggle('active', isCurrent && btnMode === GAME_MODES.FREEPLAY);
         btn.classList.toggle('openworld-active', isCurrent && btnMode === GAME_MODES.OPENWORLD);
-        btn.classList.toggle('survival-active', isCurrent && btnMode === GAME_MODES.SURVIVAL);
         btn.classList.toggle('skyblock-active', isCurrent && btnMode === GAME_MODES.SKYBLOCK);
+        btn.classList.toggle('survival-active', isCurrent && btnMode === GAME_MODES.SURVIVAL);
         btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
     });
 
@@ -647,16 +645,14 @@ function syncModeUI() {
     }
 
     if (overlaySubtitle) {
-        if (isOpenWorldMode()) {
-            overlaySubtitle.textContent = 'Mode Open World: dunia voxel tak terbatas berbasis chunk dengan bioma lautan, gurun, dataran, hutan, dan pegunungan.';
-        } else if (isOneBlockMode()) {
-            overlaySubtitle.textContent = 'Mode Survival 1 Blok: tambang 1 blok melayang untuk mengumpulkan sumber daya, bangun pulau, dan bertahan hidup!';
+        if (isOneBlockMode()) {
+            overlaySubtitle.textContent = 'Survival Mode (1 Blok): tambang 1 blok melayang untuk mengumpulkan sumber daya, bangun pulau, dan bertahan hidup!';
         } else if (isSkyblockMode()) {
             overlaySubtitle.textContent = 'Mode SkyBlock: pulau melayang dengan pohon & peti Air+Lava untuk membuat Generator Cobblestone.';
         } else if (hasGameStarted) {
             overlaySubtitle.textContent = 'Permainan dijeda. Simpan progres, atur layar penuh, atau lanjutkan petualangan.';
         } else {
-            overlaySubtitle.textContent = 'Tambang bijih, rakit persenjataan, dan tempa Buku Enchant di dunia voxel 3D.';
+            overlaySubtitle.textContent = 'Mode Open World: jelajahi dunia voxel tak terbatas, tambang bijih, dan bangun sesuka hati.';
         }
     }
 
@@ -731,12 +727,7 @@ function loadModeState(mode) {
         }
     } else {
         game.chests = {};
-        if (mode === GAME_MODES.OPENWORLD) {
-            world.generateOpenWorld();
-            player.resetDefaultInventory();
-            hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
-            selectedBlockType = hotbarLoadout[0];
-        } else if (mode === GAME_MODES.SURVIVAL) {
+        if (mode === GAME_MODES.SURVIVAL) {
             world.generateOneBlockTerrain('grass');
             player.resetSurvivalInventory();
             selectedBlockType = player.inventory[0]?.type || null;
@@ -747,7 +738,7 @@ function loadModeState(mode) {
             player.resetSkyblockInventory();
             selectedBlockType = player.inventory[0]?.type || null;
         } else {
-            world.generateTerrain();
+            world.generateOpenWorld();
             player.resetDefaultInventory();
             hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
             selectedBlockType = hotbarLoadout[0];
@@ -759,10 +750,9 @@ function loadModeState(mode) {
 
 function switchGameMode(nextMode) {
     if (
-        nextMode !== GAME_MODES.FREEPLAY &&
         nextMode !== GAME_MODES.OPENWORLD &&
-        nextMode !== GAME_MODES.SURVIVAL &&
-        nextMode !== GAME_MODES.SKYBLOCK
+        nextMode !== GAME_MODES.SKYBLOCK &&
+        nextMode !== GAME_MODES.SURVIVAL
     ) return;
     if (nextMode === gameMode) return;
 
@@ -798,13 +788,11 @@ function switchGameMode(nextMode) {
     updateXpUI();
     updateInventoryUI();
     game.showNotification(
-        isOpenWorldMode()
-            ? 'Mode Open World aktif! Dunia voxel tak terbatas.'
-            : isOneBlockMode()
-                ? 'Mode Survival · 1 Blok aktif!'
-                : isSkyblockMode()
-                    ? 'Mode SkyBlock aktif! Buka peti untuk Air & Lava.'
-                    : 'Mode Free Play aktif!'
+        isOneBlockMode()
+            ? 'Survival Mode (1 Blok) aktif!'
+            : isSkyblockMode()
+                ? 'Mode SkyBlock aktif! Buka peti untuk Air & Lava.'
+                : 'Mode Open World aktif! Dunia voxel tak terbatas.'
     );
 }
 
@@ -836,7 +824,7 @@ function handleReset() {
         ? 'Atur ulang dunia Survival 1 Blok ke kondisi awal dan kosongkan Tas?'
         : isSkyblockMode()
             ? 'Atur ulang pulau SkyBlock ke kondisi awal dan isi ulang peti pemula?'
-            : 'Atur ulang seluruh dunia menjadi rata tanpa pohon dan kembali ke perlengkapan awal?';
+            : 'Atur ulang dunia Open World ke seed baru dan kembali ke perlengkapan awal?';
     if (!confirm(promptMsg)) return;
 
     game.mobs.forEach(mob => mob.cleanupMesh?.());
@@ -870,14 +858,10 @@ function handleReset() {
         world.reset(GAME_MODES.SKYBLOCK, keys.world);
         const chestKey = `${SKYBLOCK_CHEST_POS.x},${SKYBLOCK_CHEST_POS.y},${SKYBLOCK_CHEST_POS.z}`;
         game.chests[chestKey] = createSkyblockStarterChestItems();
-    } else if (isOpenWorldMode()) {
-        player.resetDefaultInventory();
-        hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
-        world.reset(GAME_MODES.OPENWORLD, keys.world);
     } else {
         player.resetDefaultInventory();
         hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
-        world.reset(GAME_MODES.FREEPLAY, keys.world);
+        world.reset(GAME_MODES.OPENWORLD, keys.world);
     }
     player.armor = { helmet: null, chestplate: null, leggings: null, boots: null };
 
@@ -900,7 +884,7 @@ function handleReset() {
             ? 'Dunia Survival 1 Blok baru berhasil dibuat.'
             : isSkyblockMode()
                 ? 'Pulau SkyBlock baru berhasil dibuat.'
-                : 'Dunia rata baru berhasil dibuat.'
+                : 'Dunia Open World baru berhasil dibuat.'
     );
 }
 
@@ -1676,14 +1660,12 @@ function travelToDimension(targetDimension) {
             world.generateNetherTerrain();
         } else if (currentDimension === 'end') {
             world.generateEndTerrain();
-        } else if (gameMode === GAME_MODES.OPENWORLD) {
-            world.generateOpenWorld();
         } else if (gameMode === GAME_MODES.SURVIVAL) {
             world.generateOneBlockTerrain('grass');
         } else if (gameMode === GAME_MODES.SKYBLOCK) {
             world.generateSkyblockTerrain();
         } else {
-            world.generateTerrain();
+            world.generateOpenWorld();
         }
         world.save(keys.world);
     }
@@ -1706,6 +1688,9 @@ function travelToDimension(targetDimension) {
         player.position.set(overworldReturnPos.x, overworldReturnPos.y, overworldReturnPos.z + 1.8);
     } else {
         player.respawn();
+    }
+    if (world.isInfinite) {
+        world.updateChunksAround(player.position.x, player.position.z, true);
     }
     player.velocity.set(0, 0, 0);
     player.camera.position.set(player.position.x, player.position.y + player.eyeHeight, player.position.z);
@@ -5198,11 +5183,7 @@ function updateXpUI() {
     xpLevelNumEl.textContent = String(player.xpLevel);
 }
 
-if (isSurvivalRulesMode() || isOpenWorldMode()) {
-    loadModeState(gameMode);
-} else if (world.loadedFromSave) {
-    restorePlayerAndChests(getModeStorageKeys(GAME_MODES.FREEPLAY));
-}
+loadModeState(gameMode);
 syncModeUI();
 updateArmorUI();
 updateHealthUI();

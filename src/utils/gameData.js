@@ -3096,10 +3096,9 @@ export function getEligibleSpawnTypes(settings, activeMobTypes = []) {
 // ==========================================
 
 export const GAME_MODES = {
-    FREEPLAY: 'freeplay',
     OPENWORLD: 'openworld',
-    SURVIVAL: 'survival',
-    SKYBLOCK: 'skyblock'
+    SKYBLOCK: 'skyblock',
+    SURVIVAL: 'survival'
 };
 
 export function isSurvivalLikeMode(mode) {
@@ -3325,16 +3324,9 @@ export function getModeStorageKeys(mode, dimension = 'overworld') {
             chests: `nizamcraft-chests-skyblock${dimSuffix}`
         };
     }
-    if (mode === GAME_MODES.OPENWORLD) {
-        return {
-            world: `nizamcraft-save-openworld${dimSuffix}`,
-            player: 'nizamcraft-player-openworld',
-            chests: `nizamcraft-chests-openworld${dimSuffix}`
-        };
-    }
     return {
-        world: `nizamcraft-save${dimSuffix}`,
-        player: 'nizamcraft-player',
-        chests: `nizamcraft-chests${dimSuffix}`
+        world: `nizamcraft-save-openworld${dimSuffix}`,
+        player: 'nizamcraft-player-openworld',
+        chests: `nizamcraft-chests-openworld${dimSuffix}`
     };
 }

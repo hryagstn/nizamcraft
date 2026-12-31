@@ -10,9 +10,13 @@ import {
     computeArmorReduction,
     computeThornsDamage,
     stepFlightDoubleTap,
+    stepSprintDoubleTap,
+    stepHungerAndRegen,
     cycleCameraMode,
     isThirdPersonCamera,
     computeOrbitCameraOffset,
+    dampScalar,
+    stepSmoothAngle,
     normalizePlayerSkin,
     CHARACTER_ROSTER
 } from '../utils/gameData.js';
@@ -101,6 +105,13 @@ export class Player {
         this.thirdPersonDistance = 3.6;
         this.orbitYaw = 0;
         this.orbitPitch = 0.16;
+        this._smoothOrbitYaw = 0;
+        this._smoothOrbitPitch = 0.16;
+        this._smoothCamDist = 0;
+        this._renderedCamDist = 0;
+        this._smoothAvatarYaw = 0;
+        this._orbitZoomOffset = 0;
+        this._lastDt = 1 / 60;
         this.isOrbiting = false;
         this._orbitHoldDir = 0;
         this._savedCamPos = new THREE.Vector3();
@@ -120,6 +131,19 @@ export class Player {
         this.avatarLLeg = null;
         this.avatarRLeg = null;
         this.avatarWalkPhase = 0;
+        this.hunger = 20;
+        this.maxHunger = 20;
+        this.isSurvivalMode = false;
+        this.isSprinting = false;
+        this.isSneaking = false;
+        this._lastWTapMs = 0;
+        this._bobPhase = 0;
+        this._bobAmount = 0;
+        this._equipAnim = 0;
+        this._smoothEyeHeight = this.eyeHeight;
+        this._smoothFov = 75;
+        this._baseHandPos = new THREE.Vector3(0.32, -0.30, -0.50);
+        this._baseHandRot = new THREE.Euler(0.18, -0.22, 0.12);
         this.onFlightChange = null;
         this.onCameraModeChange = null;
         this.onSkinChange = null;
@@ -133,6 +157,7 @@ export class Player {
             right: false,
             jump: false,
             shift: false,
+            ctrl: false,
             descend: false
         };
 
@@ -251,6 +276,10 @@ export class Player {
         this.isGrounded = false;
         this.setFlying(false, true);
         this.health = 100;
+        this.hunger = this.maxHunger;
+        this.isSprinting = false;
+        this.isSneaking = false;
+        this._smoothEyeHeight = this.eyeHeight;
         this.witherTimer = 0;
         this.camera.position.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
     }
@@ -290,25 +319,27 @@ export class Player {
             this._orbitHoldDir = 0;
         }
         const inThird = isThirdPersonCamera(next);
-        if (this.handContainer) {
-            this.handContainer.visible = !inThird;
-        }
-        if (this.avatarGroup) {
-            this.avatarGroup.visible = inThird;
+        if (typeof this._smoothCamDist !== 'number') {
+            if (this.handContainer) this.handContainer.visible = !inThird;
+            if (this.avatarGroup) this.avatarGroup.visible = inThird;
         }
         this.onCameraModeChange?.(this.cameraMode);
         if (!silent) {
             const msg = next === 'first'
                 ? 'Kamera: Orang Pertama (POV 1)'
                 : (next === 'third_front'
-                    ? 'Kamera: Orang Ketiga Depan (Alt+Mouse untuk putar 360°)'
-                    : 'Kamera: Orang Ketiga Belakang (Alt+Mouse untuk putar 360°)');
+                    ? 'Kamera: Orang Ketiga Depan (V/F5 · Tahan C/Alt + Mouse)'
+                    : 'Kamera: Orang Ketiga Belakang (V/F5 · Tahan C/Alt + Mouse)');
             this.showNotification(msg);
         }
     }
 
     toggleCameraMode() {
         this.setCameraMode(cycleCameraMode(this.cameraMode));
+    }
+
+    adjustOrbitZoom(delta) {
+        this._orbitZoomOffset = Math.max(-1.6, Math.min(3.5, (this._orbitZoomOffset || 0) + delta));
     }
 
     rotateOrbit(deltaYaw, deltaPitch = 0) {
@@ -336,10 +367,16 @@ export class Player {
     applyRenderCamera() {
         this._savedCamPos.copy(this.camera.position);
         this._savedCamQuat.copy(this.camera.quaternion);
-        if (!isThirdPersonCamera(this.cameraMode)) {
+        const hasSmooth = typeof this._smoothCamDist === 'number';
+        const effDist = hasSmooth
+            ? this._smoothCamDist
+            : (isThirdPersonCamera(this.cameraMode) ? this.thirdPersonDistance : 0);
+        if (effDist <= 0.04) {
             this._renderCamApplied = false;
             return;
         }
+        const effYaw = typeof this._smoothOrbitYaw === 'number' ? this._smoothOrbitYaw : this.orbitYaw;
+        const effPitch = typeof this._smoothOrbitPitch === 'number' ? this._smoothOrbitPitch : this.orbitPitch;
         this._renderCamApplied = true;
         this.camera.getWorldDirection(this._lookDir);
         const aimYaw = Math.atan2(this._lookDir.x, this._lookDir.z);
@@ -347,12 +384,20 @@ export class Player {
         const focusY = this.position.y + Math.min(2.1, this._avatarVisualHeight * 0.68);
         this._focusPos.set(this.position.x, focusY, this.position.z);
 
-        const off = computeOrbitCameraOffset(aimYaw, aimPitch, this.orbitYaw, this.orbitPitch, this.thirdPersonDistance);
+        const off = computeOrbitCameraOffset(aimYaw, aimPitch, effYaw, effPitch, effDist);
         this._orbitDir.set(off.dirX, off.dirY, off.dirZ).normalize();
-        const camHit = this.world?.raycastBlock?.(this._focusPos, this._orbitDir, this.thirdPersonDistance);
-        const safeDist = camHit ? Math.max(0.85, camHit.distance - 0.35) : this.thirdPersonDistance;
+        const camHit = this.world?.raycastBlock?.(this._focusPos, this._orbitDir, effDist);
+        const targetSafeDist = camHit ? Math.max(0.75, camHit.distance - 0.32) : effDist;
+        let finalDist = targetSafeDist;
+        if (hasSmooth) {
+            const dt = Number.isFinite(this._lastDt) && this._lastDt > 0 ? this._lastDt : (1 / 60);
+            const cur = typeof this._renderedCamDist === 'number' ? this._renderedCamDist : targetSafeDist;
+            const lambda = targetSafeDist < cur ? 28 : 10;
+            finalDist = dampScalar(cur, targetSafeDist, lambda, dt);
+            this._renderedCamDist = finalDist;
+        }
 
-        this.camera.position.copy(this._focusPos).addScaledVector(this._orbitDir, safeDist);
+        this.camera.position.copy(this._focusPos).addScaledVector(this._orbitDir, finalDist);
         this.camera.lookAt(this._focusPos);
     }
 
@@ -423,7 +468,7 @@ export class Player {
         this.characterSkin = skinType;
         if (this.handMesh?.material?.color) {
             const rosterEntry = CHARACTER_ROSTER.find(e => e.type === skinType);
-            const handColor = skinType === 'steve' ? 0xe0a96d : (rosterEntry?.color || 0xe0a96d);
+            const handColor = skinType === 'steve' ? 0xffffff : (rosterEntry?.color || 0xe0a96d);
             this.handMesh.material.color.set(handColor);
         }
         this.onSkinChange?.(skinType);
@@ -440,6 +485,13 @@ export class Player {
             switch (event.code) {
                 case 'KeyW':
                 case 'ArrowUp':
+                    if (event.code === 'KeyW' && !event.repeat && !this.keys.forward) {
+                        const tap = stepSprintDoubleTap(this._lastWTapMs, performance.now());
+                        this._lastWTapMs = tap.nextLastTapMs;
+                        if (tap.sprinting && !this.isSneaking && (!this.isSurvivalMode || this.hunger > 6)) {
+                            this.isSprinting = true;
+                        }
+                    }
                     this.keys.forward = true;
                     break;
                 case 'KeyS':
@@ -468,6 +520,11 @@ export class Player {
                 case 'ShiftRight':
                     this.keys.shift = true;
                     break;
+                case 'ControlLeft':
+                case 'ControlRight':
+                    this.keys.ctrl = true;
+                    break;
+                case 'KeyC':
                 case 'AltLeft':
                 case 'AltRight':
                     if (isThirdPersonCamera(this.cameraMode)) {
@@ -486,6 +543,7 @@ export class Player {
                 case 'KeyW':
                 case 'ArrowUp':
                     this.keys.forward = false;
+                    this.isSprinting = false;
                     break;
                 case 'KeyS':
                 case 'ArrowDown':
@@ -506,6 +564,11 @@ export class Player {
                 case 'ShiftRight':
                     this.keys.shift = false;
                     break;
+                case 'ControlLeft':
+                case 'ControlRight':
+                    this.keys.ctrl = false;
+                    break;
+                case 'KeyC':
                 case 'AltLeft':
                 case 'AltRight':
                     this.isOrbiting = false;
@@ -518,6 +581,9 @@ export class Player {
         window.addEventListener('blur', () => {
             this.isOrbiting = false;
             this._orbitHoldDir = 0;
+            this.keys.ctrl = false;
+            this.isSprinting = false;
+            this.isSneaking = false;
         });
         window.addEventListener('mousedown', (e) => {
             if (e.button === 1 && this.controls.isLocked && isThirdPersonCamera(this.cameraMode) && !isAnyOverlayOpen()) {
@@ -531,19 +597,31 @@ export class Player {
                 this.isOrbiting = false;
             }
         });
+        // Capture phase intercepts mousemove before PointerLockControls rotates the aim camera
         document.addEventListener('mousemove', (e) => {
             if (this.isOrbiting && this.controls.isLocked && isThirdPersonCamera(this.cameraMode) && !isAnyOverlayOpen()) {
-                this.rotateOrbit(-(e.movementX || 0) * 0.006, (e.movementY || 0) * 0.005);
-                this.camera.quaternion.copy(this._lockedAimQuat);
+                e.stopImmediatePropagation();
+                this.rotateOrbit(-(e.movementX || 0) * 0.0065, (e.movementY || 0) * 0.0055);
             }
-        });
+        }, { capture: true });
     }
 
     checkCollisions(pos, preferTop = true) {
         return this.world.checkAABB(pos.x, pos.y, pos.z, this.width / 2, this.height, false, preferTop);
     }
 
+    _hasGroundSupportAt(x, z) {
+        const y = this.position.y - 0.65;
+        const r = 0.26;
+        for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
+            const b = this.world.getBlockAt(Math.round(x + ox), Math.round(y), Math.round(z + oz));
+            if (isSolidBlock(b)) return true;
+        }
+        return false;
+    }
+
     update(dt) {
+        this._lastDt = dt;
         if (isAnyOverlayOpen()) {
             this.keys.forward = false;
             this.keys.backward = false;
@@ -551,6 +629,10 @@ export class Player {
             this.keys.right = false;
             this.keys.jump = false;
             this.keys.shift = false;
+            this.keys.ctrl = false;
+            this.isSprinting = false;
+            this.isSneaking = false;
+            this.isOrbiting = false;
             return;
         }
 
@@ -641,11 +723,19 @@ export class Player {
             this.witherDamageAccumulator = 0;
         }
 
+        const wasGrounded = this.isGrounded;
+        this.isSneaking = !this.isFlying && this.keys.shift;
+        if (this.keys.forward && !this.isSneaking && (!this.isSurvivalMode || this.hunger > 6)) {
+            if (this.keys.ctrl) this.isSprinting = true;
+        } else {
+            this.isSprinting = false;
+        }
+
         let currentSpeed = this.walkSpeed;
         let currentGravity = this.gravity;
 
         if (this.isFlying) {
-            currentSpeed = this.flySpeed;
+            currentSpeed = this.flySpeed * (this.keys.ctrl ? 1.35 : 1.0);
             currentGravity = 0;
         } else if (inWater) {
             currentSpeed = 2.2;
@@ -653,6 +743,10 @@ export class Player {
         } else if (inLava) {
             currentSpeed = 1.3;
             currentGravity = -1.8;
+        } else if (this.isSneaking) {
+            currentSpeed = 2.1;
+        } else if (this.isSprinting) {
+            currentSpeed = this.walkSpeed * 1.42;
         }
 
         const moveDirection = new THREE.Vector3();
@@ -696,13 +790,13 @@ export class Player {
         const nextPos = this.position.clone();
 
         nextPos.x += this.velocity.x * dt;
-        if (this.checkCollisions(nextPos)) {
+        if (this.checkCollisions(nextPos) || (this.isSneaking && wasGrounded && !this._hasGroundSupportAt(nextPos.x, this.position.z))) {
             nextPos.x = this.position.x;
             this.velocity.x = 0;
         }
 
         nextPos.z += this.velocity.z * dt;
-        if (this.checkCollisions(nextPos)) {
+        if (this.checkCollisions(nextPos) || (this.isSneaking && wasGrounded && !this._hasGroundSupportAt(nextPos.x, nextPos.z))) {
             nextPos.z = this.position.z;
             this.velocity.z = 0;
         }
@@ -759,16 +853,61 @@ export class Player {
             this.rotateOrbit(this._orbitHoldDir * 2.4 * dt, 0);
         }
 
-        const eyePos = this.getEyePosition(this._eyePos);
+        const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+        const hungerTick = stepHungerAndRegen({
+            health: this.health,
+            maxHealth: this.maxHealth,
+            hunger: this.hunger,
+            maxHunger: this.maxHunger,
+            isSurvival: this.isSurvivalMode,
+            isMoving: horizSpeed > 0.25,
+            isSprinting: this.isSprinting && horizSpeed > 0.25,
+            dt
+        });
+        this.health = hungerTick.health;
+        this.hunger = hungerTick.hunger;
+
+        const targetEyeH = this.isSneaking ? 1.38 : this.eyeHeight;
+        this._smoothEyeHeight = dampScalar(this._smoothEyeHeight, targetEyeH, 14, dt);
+
+        const targetFov = (this.isSprinting || (this.isFlying && this.keys.ctrl && horizSpeed > 0.4)) ? 84 : 75;
+        this._smoothFov = dampScalar(this._smoothFov, targetFov, 10, dt);
+        if (Math.abs(this.camera.fov - this._smoothFov) > 0.05) {
+            this.camera.fov = this._smoothFov;
+            this.camera.updateProjectionMatrix();
+        }
+
+        const targetCamDist = isThirdPersonCamera(this.cameraMode)
+            ? Math.max(2.0, Math.min(7.5, this.thirdPersonDistance + this._orbitZoomOffset))
+            : 0;
+        this._smoothCamDist = dampScalar(this._smoothCamDist, targetCamDist, 13, dt);
+        this._smoothOrbitYaw = stepSmoothAngle(this._smoothOrbitYaw, this.orbitYaw, 14, dt);
+        this._smoothOrbitPitch = dampScalar(this._smoothOrbitPitch, this.orbitPitch, 14, dt);
+
+        const showAvatar = this._smoothCamDist > 0.35;
+        if (this.avatarGroup) this.avatarGroup.visible = showAvatar;
+        if (this.handContainer) this.handContainer.visible = !showAvatar;
+
+        const bobActive = this.isGrounded && !this.isFlying && horizSpeed > 0.35;
+        if (bobActive) {
+            this._bobPhase += dt * (this.isSprinting ? 11.5 : (this.isSneaking ? 5.2 : 8.5));
+        }
+        this._bobAmount = dampScalar(this._bobAmount, bobActive ? 1 : 0, 10, dt);
+        const camBobY = this._smoothCamDist <= 0.1 ? Math.abs(Math.sin(this._bobPhase)) * 0.045 * this._bobAmount : 0;
+
         this.camera.getWorldDirection(this._lookDir);
-        this.camera.position.copy(eyePos);
+        this.camera.position.set(this.position.x, this.position.y + this._smoothEyeHeight + camBobY, this.position.z);
 
         if (this.avatarGroup) {
             this.avatarGroup.position.copy(this.position);
-            this.avatarGroup.rotation.y = Math.atan2(this._lookDir.x, this._lookDir.z);
-            const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+            const lookYaw = Math.atan2(this._lookDir.x, this._lookDir.z);
+            const targetAvatarYaw = (showAvatar && horizSpeed > 0.45 && Math.abs(this.orbitYaw) > 0.4)
+                ? Math.atan2(this.velocity.x, this.velocity.z)
+                : lookYaw;
+            this._smoothAvatarYaw = stepSmoothAngle(this._smoothAvatarYaw, targetAvatarYaw, 12, dt);
+            this.avatarGroup.rotation.y = this._smoothAvatarYaw;
             if (horizSpeed > 0.2) {
-                this.avatarWalkPhase += dt * (this.isFlying ? 4.5 : 8.5);
+                this.avatarWalkPhase += dt * (this.isFlying ? 4.5 : (this.isSprinting ? 11.2 : 8.5));
             }
             const swing = horizSpeed > 0.2 ? Math.sin(this.avatarWalkPhase) * (this.isFlying ? 0.22 : 0.6) : 0;
             const inst = this._avatarInstance;
@@ -840,21 +979,42 @@ export class Player {
             this.drillBitMesh.rotation.z += dt * (this.isSwinging ? 22.0 : 5.5);
         }
 
-        if (this.isSwinging && this.handContainer) {
-            this.swingTimer += dt;
-            if (this.swingTimer >= this.swingDuration) {
-                this.isSwinging = false;
-                this.handContainer.position.set(0.25, -0.2, -0.45);
-                this.handContainer.rotation.set(0, 0, 0);
+        this._equipAnim = Math.max(0, this._equipAnim - dt * 5.5);
+        if (this.handContainer) {
+            const bobX = Math.cos(this._bobPhase) * 0.028 * this._bobAmount;
+            const bobY = Math.abs(Math.sin(this._bobPhase)) * 0.032 * this._bobAmount;
+            const equipDrop = this._equipAnim * 0.14;
+            if (this.isSwinging) {
+                this.swingTimer += dt;
+                if (this.swingTimer >= this.swingDuration) {
+                    this.isSwinging = false;
+                    this.handContainer.position.set(
+                        this._baseHandPos.x + bobX,
+                        this._baseHandPos.y + bobY - equipDrop,
+                        this._baseHandPos.z
+                    );
+                    this.handContainer.rotation.copy(this._baseHandRot);
+                } else {
+                    const progress = this.swingTimer / this.swingDuration;
+                    const angle = Math.sin(progress * Math.PI) * 0.52;
+                    this.handContainer.position.set(
+                        this._baseHandPos.x - angle * 0.14 + bobX,
+                        this._baseHandPos.y - angle * 0.08 + bobY - equipDrop,
+                        this._baseHandPos.z + angle * 0.08
+                    );
+                    this.handContainer.rotation.set(
+                        this._baseHandRot.x + angle * 1.1,
+                        this._baseHandRot.y - angle * 0.5,
+                        this._baseHandRot.z - angle * 0.35
+                    );
+                }
             } else {
-                const progress = this.swingTimer / this.swingDuration;
-                const angle = Math.sin(progress * Math.PI) * 0.5;
                 this.handContainer.position.set(
-                    0.25 - angle * 0.08,
-                    -0.2 - angle * 0.06,
-                    -0.45 + angle * 0.05
+                    this._baseHandPos.x + bobX,
+                    this._baseHandPos.y + bobY - equipDrop,
+                    this._baseHandPos.z
                 );
-                this.handContainer.rotation.set(angle * 1.0, -angle * 0.4, -angle * 0.3);
+                this.handContainer.rotation.copy(this._baseHandRot);
             }
         }
     }
@@ -1084,12 +1244,13 @@ export class Player {
 
     initHand(scene) {
         this.handContainer = new THREE.Group();
-        this.handContainer.position.set(0.25, -0.2, -0.45);
+        this.handContainer.position.copy(this._baseHandPos);
+        this.handContainer.rotation.copy(this._baseHandRot);
 
-        const handGeo = new THREE.BoxGeometry(0.08, 0.08, 0.25);
-        const handMat = new THREE.MeshLambertMaterial({ color: 0xe0a96d });
+        const handGeo = new THREE.BoxGeometry(0.16, 0.16, 0.54);
+        const handMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: textures.playerArm });
         const handMesh = new THREE.Mesh(handGeo, handMat);
-        handMesh.position.set(0, 0, 0.05);
+        handMesh.position.set(0.06, -0.02, 0.14);
         this.handMesh = handMesh;
         this.handContainer.add(handMesh);
 
@@ -1189,6 +1350,10 @@ export class Player {
             this.heldItem = null;
         }
         this.drillBitMesh = null;
+        this._equipAnim = 1.0;
+        if (this.handMesh) {
+            this.handMesh.visible = !type;
+        }
 
         if (!type) return;
 

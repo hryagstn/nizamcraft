@@ -159,34 +159,42 @@
 
     <!-- Desktop Top-Left Minimal Shortcut Strip + Toggleable Help Panel [H] -->
     <div id="desktop-hint-bar" aria-hidden="true">
-        <span><kbd class="key-mini">Esc</kbd> Jeda</span>
+        <span><kbd class="key-mini">K</kbd> Karakter</span>
+        <span class="hint-dot">·</span>
+        <span><kbd class="key-mini">V</kbd>/<kbd class="key-mini">F5</kbd> POV</span>
+        <span class="hint-dot">·</span>
+        <span><kbd class="key-mini">C</kbd> Putar</span>
         <span class="hint-dot">·</span>
         <span><kbd class="key-mini">E</kbd> Tas</span>
         <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">/</kbd> Meja</span>
-        <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">Tab</kbd> Blok</span>
-        <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">H</kbd> Bantuan</span>
-        <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">F5</kbd> POV · <kbd class="key-mini">Alt+Mouse</kbd> Putar</span>
-        <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">2x Spasi</kbd> Terbang</span>
+        <span><kbd class="key-mini">H</kbd> Kontrol</span>
     </div>
 
     <aside id="guide-panel" class="hud-panel" style="display: none;" aria-label="Panduan Kontrol">
         <h3>Pintasan Lengkap</h3>
         <div class="instruction-row">
             <span>Gali / Serang</span>
-            <span>Klik Kiri · <kbd class="key-mini">,</kbd> <kbd class="key-mini">[</kbd></span>
+            <span>Klik Kiri (Tahan) · <kbd class="key-mini">,</kbd> <kbd class="key-mini">[</kbd></span>
         </div>
         <div class="instruction-row">
             <span>Pasang / Interaksi</span>
             <span>Klik Kanan · <kbd class="key-mini">.</kbd> <kbd class="key-mini">]</kbd></span>
         </div>
         <div class="instruction-row">
+            <span>Lari Cepat (Sprint)</span>
+            <span><kbd class="key-mini">Ctrl</kbd> / <kbd class="key-mini">2x W</kbd></span>
+        </div>
+        <div class="instruction-row">
+            <span>Jongkok / Turun Terbang</span>
+            <span><kbd class="key-mini">Shift</kbd></span>
+        </div>
+        <div class="instruction-row">
             <span>Slot Hotbar Cepat</span>
             <span><kbd class="key-mini">1</kbd> – <kbd class="key-mini">9</kbd> / Scroll</span>
+        </div>
+        <div class="instruction-row">
+            <span>Ganti Karakter</span>
+            <span><kbd class="key-mini">K</kbd></span>
         </div>
         <div class="instruction-row">
             <span>Meja Crafting &amp; Enchant</span>
@@ -202,7 +210,7 @@
         </div>
         <div class="instruction-row">
             <span>Kamera Orang Ketiga</span>
-            <span><kbd class="key-mini">F5</kbd> · <kbd class="key-mini">Alt+Mouse</kbd> Putar</span>
+            <span><kbd class="key-mini">V</kbd> / <kbd class="key-mini">F5</kbd> · <kbd class="key-mini">C</kbd>/<kbd class="key-mini">Alt</kbd>+Mouse</span>
         </div>
         <div class="instruction-row">
             <span>Terbang / Mengapung</span>
@@ -213,6 +221,24 @@
             <span><kbd class="key-mini">H</kbd></span>
         </div>
     </aside>
+
+    <!-- World / Dimension / Flight Corner Badges -->
+    <div id="top-right-badges">
+        <div id="oneblock-badge" style="display: none;">
+            <span class="stat-icon" data-icon="layers"></span>
+            <span id="oneblock-badge-text">1 Blok · Dataran (0)</span>
+        </div>
+
+        <div id="dimension-badge" style="display: none;">
+            <span class="stat-icon" data-icon="flame"></span>
+            <span id="dimension-badge-text">Dunia Nether</span>
+        </div>
+
+        <div id="flight-badge" style="display: none;">
+            <span class="stat-icon" data-icon="feather"></span>
+            <span>Terbang</span>
+        </div>
+    </div>
 
     <!-- Mobile Top-Right Safe Toolbar -->
     <div id="mobile-top-bar" role="toolbar" aria-label="Menu Cepat Mobile">
@@ -238,50 +264,27 @@
         </button>
     </div>
 
-    <!-- Status Bars Row (Bottom-Center on Desktop, Top-Left on Mobile) -->
-    <div id="status-bars-row">
-        <div id="health-bar-container">
-            <span class="stat-icon hp-icon" data-icon="heart"></span>
-            <div id="health-bar">
-                <div id="health-fill"></div>
-            </div>
-            <span id="health-text">100 HP</span>
-        </div>
-
-        <div id="armor-bar-container" style="display: none;">
-            <span class="stat-icon def-icon" data-icon="shield"></span>
-            <div id="armor-bar">
-                <div id="armor-fill"></div>
-            </div>
-            <span id="armor-text">0% DEF</span>
-        </div>
-
-        <div id="xp-bar-container" title="Level dan XP Enchanting">
-            <span class="stat-icon xp-icon" data-icon="zap"></span>
-            <div id="xp-bar">
-                <div id="xp-fill"></div>
-            </div>
-            <span id="xp-text">Lv. 5</span>
-        </div>
+    <!-- Authentic Minecraft Bottom HUD Stack (above Hotbar) -->
+    <div id="mc-hud-stack">
+        <div id="hotbar-item-toast" aria-live="polite"></div>
 
         <div id="held-item-badge" style="display: none;">
             <span id="held-item-badge-icon"></span>
             <span id="held-item-badge-name"></span>
         </div>
 
-        <div id="oneblock-badge" style="display: none;">
-            <span class="stat-icon" data-icon="layers"></span>
-            <span id="oneblock-badge-text">1 Blok · Dataran (0)</span>
+        <div id="armor-icons-row" style="display: none;" aria-label="Perlindungan Zirah"></div>
+
+        <div id="mc-vitals-row">
+            <div id="health-hearts" class="mc-icon-strip" aria-label="Nyawa"></div>
+            <div id="hunger-shanks" class="mc-icon-strip" aria-label="Lapar"></div>
         </div>
 
-        <div id="dimension-badge" style="display: none;">
-            <span class="stat-icon" data-icon="flame"></span>
-            <span id="dimension-badge-text">Dunia Nether</span>
-        </div>
-
-        <div id="flight-badge" style="display: none;">
-            <span class="stat-icon" data-icon="feather"></span>
-            <span>Terbang</span>
+        <div id="mc-xp-row" title="Level dan XP Enchanting">
+            <span id="xp-level-num">5</span>
+            <div id="xp-bar">
+                <div id="xp-fill"></div>
+            </div>
         </div>
     </div>
 
@@ -290,7 +293,7 @@
         <button id="orbit-left-btn" type="button" class="orbit-btn" aria-label="Putar kamera ke kiri">◄</button>
         <button id="orbit-flip-btn" type="button" class="orbit-btn orbit-flip" aria-label="Balik kamera depan atau belakang">Depan/Belakang</button>
         <button id="orbit-right-btn" type="button" class="orbit-btn" aria-label="Putar kamera ke kanan">►</button>
-        <span class="orbit-hint">Alt+Mouse</span>
+        <span class="orbit-hint orbit-desktop-hint">Tahan C / Alt + Mouse · Scroll Zoom · V/F5 POV</span>
     </div>
 
     <!-- Bottom Loadout Hotbar (9 Slots Desktop / 5 Slots Mobile) + Pinned Catalog Trigger -->
@@ -590,6 +593,7 @@
                     <button id="characters-all-on-btn" type="button" class="ghost-mini-btn">Nyalakan Semua</button>
                     <button id="characters-all-off-btn" type="button" class="ghost-mini-btn">Matikan Semua</button>
                 </div>
+                <input id="character-search-input" type="search" placeholder="Cari karakter... (Enter untuk pilih)" autocomplete="off" aria-label="Cari karakter">
             </div>
 
             <div id="characters-toggle-grid" class="characters-toggle-grid"></div>

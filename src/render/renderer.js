@@ -7,6 +7,7 @@ export class GameRenderer {
         this.camera = null;
         this.renderer = null;
         this.lights = {};
+        this.cloudGroup = null;
         this.onBeforeRender = null;
         this.onAfterRender = null;
         
@@ -44,9 +45,43 @@ export class GameRenderer {
 
         // 4. Setup lighting (Ambient + Directional with shadows)
         this.setupLights();
+        this.setupClouds();
 
         // 5. Setup Window Resize Handler
         window.addEventListener('resize', this.onWindowResize.bind(this));
+    }
+
+    setupClouds() {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.78
+        });
+        const specs = [
+            [-58, -50, 14, 7], [-26, -54, 18, 8], [12, -46, 12, 6], [44, -52, 16, 9],
+            [-52, -20, 16, 8], [-12, -16, 11, 7], [24, -22, 20, 9], [56, -14, 13, 6],
+            [-62, 16, 15, 7], [-22, 18, 17, 8], [16, 14, 13, 6], [52, 20, 19, 9],
+            [-46, 48, 12, 7], [-6, 54, 18, 8], [28, 46, 15, 7], [60, 52, 14, 6]
+        ];
+        for (const [x, z, w, d] of specs) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, d), mat);
+            mesh.position.set(x, 27, z);
+            group.add(mesh);
+        }
+        this.cloudGroup = group;
+        this.scene.add(group);
+    }
+
+    updateEnvironment(dt) {
+        if (!this.cloudGroup || !this.cloudGroup.visible || !Number.isFinite(dt) || dt <= 0) return;
+        const drift = 0.85 * dt;
+        for (const cloud of this.cloudGroup.children) {
+            cloud.position.x += drift;
+            if (cloud.position.x > 72) {
+                cloud.position.x = -72;
+            }
+        }
     }
 
     setupLights() {
@@ -95,6 +130,9 @@ export class GameRenderer {
             const fogDensity = isNether ? 0.022 : (isEnd ? 0.017 : 0.013);
             this.scene.background = new THREE.Color(bgColor);
             this.scene.fog = new THREE.FogExp2(fogColor, fogDensity);
+        }
+        if (this.cloudGroup) {
+            this.cloudGroup.visible = dimension === 'overworld';
         }
         if (this.lights.ambient) {
             this.lights.ambient.color.setHex(isNether ? 0xff9b71 : (isEnd ? 0xc4b5fd : 0xffffff));

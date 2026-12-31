@@ -655,7 +655,7 @@ export class World {
         // Highlight Box Setup
         const highlightGeo = new THREE.BoxGeometry(1.02, 1.02, 1.02);
         const edges = new THREE.EdgesGeometry(highlightGeo);
-        const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.68 });
         this.highlightBox = new THREE.LineSegments(edges, lineMat);
         this.highlightBox.visible = false;
         this.scene.add(this.highlightBox);

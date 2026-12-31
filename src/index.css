@@ -137,7 +137,8 @@ canvas {
 body:not(.in-game) #desktop-hint-bar,
 body:not(.in-game) #guide-panel,
 body:not(.in-game) #mobile-top-bar,
-body:not(.in-game) #status-bars-row,
+body:not(.in-game) #top-right-badges,
+body:not(.in-game) #mc-hud-stack,
 body:not(.in-game) #hotbar-wrapper,
 body:not(.in-game) #crosshair,
 body:not(.in-game) #context-prompt,
@@ -628,27 +629,23 @@ body:not(.in-game) #pov-orbit-bar {
 }
 
 /* ==========================================
-   STATUS BARS ROW (HP RED, IRON ARMOR, LIME XP)
+   CORNER BADGES & AUTHENTIC MINECRAFT HUD STACK
    ========================================== */
-#status-bars-row {
+#top-right-badges {
     position: fixed;
-    bottom: 94px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    top: 12px;
+    right: 12px;
     z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
     pointer-events: none;
-    font-variant-numeric: tabular-nums;
 }
 
-#health-bar-container,
-#armor-bar-container,
-#xp-bar-container,
-#held-item-badge,
 #oneblock-badge,
-#dimension-badge {
+#dimension-badge,
+#flight-badge {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -657,15 +654,15 @@ body:not(.in-game) #pov-orbit-bar {
     box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
     padding: 5px 10px;
     border-radius: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
     text-shadow: var(--mc-text-shadow-sm);
+    white-space: nowrap;
 }
 
 #oneblock-badge {
     border-color: #2f5c1e;
-    font-size: 0.8rem;
-    font-weight: 700;
     color: #b7ff7f;
-    white-space: nowrap;
 }
 
 #oneblock-badge.skyblock-mode {
@@ -675,10 +672,7 @@ body:not(.in-game) #pov-orbit-bar {
 
 #dimension-badge {
     border-color: #7f1d1d;
-    font-size: 0.8rem;
-    font-weight: 700;
     color: #fca5a5;
-    white-space: nowrap;
 }
 
 #dimension-badge.end-dimension {
@@ -686,63 +680,133 @@ body:not(.in-game) #pov-orbit-bar {
     color: #e9d5ff;
 }
 
+#flight-badge {
+    border-color: #38bdf8;
+    color: #bae6fd;
+}
+
+#mc-hud-stack {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 456px;
+    max-width: calc(100vw - 24px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    z-index: 25;
+    pointer-events: none;
+}
+
+#hotbar-item-toast {
+    align-self: center;
+    min-height: 18px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 2px 2px 0 #1b1b1b, -1px -1px 0 #1b1b1b;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    white-space: nowrap;
+    margin-bottom: 2px;
+}
+
+#hotbar-item-toast.show {
+    opacity: 1;
+}
+
 #held-item-badge {
-    border-color: #5b3782;
-    font-size: 0.8rem;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(20, 20, 20, 0.8);
+    border: 2px solid #5b3782;
+    padding: 2px 8px;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--mc-gold);
-    max-width: 240px;
+    text-shadow: var(--mc-text-shadow-sm);
+    max-width: 280px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.stat-icon {
+#mc-vitals-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 2px;
+}
+
+#armor-icons-row {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding: 0 2px;
+}
+
+.mc-icon-strip {
     display: inline-flex;
     align-items: center;
+    gap: 1px;
 }
 
-.hp-icon {
-    color: #ef4444;
+.mc-stat-sprite {
+    width: 16px;
+    height: 16px;
+    display: block;
+    image-rendering: pixelated;
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.85));
 }
 
-.def-icon {
-    color: var(--mc-armor);
+.mc-icon-strip.is-low .mc-stat-sprite {
+    animation: mc-vital-shake 0.35s steps(2, end) infinite;
 }
 
-.xp-icon {
+@keyframes mc-vital-shake {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+    100% { transform: translateY(0); }
+}
+
+#mc-xp-row {
+    position: relative;
+    width: 100%;
+    padding-top: 8px;
+}
+
+#xp-level-num {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1;
     color: var(--mc-xp);
+    text-shadow:
+        2px 0 0 #000000,
+        -2px 0 0 #000000,
+        0 2px 0 #000000,
+        0 -2px 0 #000000,
+        2px 2px 0 #000000;
+    z-index: 2;
 }
 
-#health-bar,
-#armor-bar,
 #xp-bar {
     position: relative;
-    width: 120px;
-    height: 11px;
-    background: #2a0f0f;
+    width: 100%;
+    height: 8px;
+    background: #14220c;
     border: 2px solid #000000;
     border-radius: 0;
     overflow: hidden;
-}
-
-#armor-bar {
-    width: 84px;
-    background: #1f242b;
-}
-
-#xp-bar {
-    width: 90px;
-    background: #182910;
-}
-
-#health-bar::after,
-#armor-bar::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, 0.55) 10px 12px);
 }
 
 #xp-bar::after {
@@ -750,25 +814,7 @@ body:not(.in-game) #pov-orbit-bar {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(0, 0, 0, 0.48) 4px 5px);
-}
-
-#health-fill {
-    width: 100%;
-    height: 100%;
-    background: var(--mc-red);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
-    border-radius: 0;
-    transition: width 0.14s steps(8, end);
-}
-
-#armor-fill {
-    width: 0%;
-    height: 100%;
-    background: var(--mc-armor);
-    box-shadow: inset 0 2px 0 #ffffff, inset 0 -2px 0 #71717a;
-    border-radius: 0;
-    transition: width 0.14s steps(8, end);
+    background-image: repeating-linear-gradient(90deg, transparent 0 calc(100% / 18 - 1px), rgba(0, 0, 0, 0.65) calc(100% / 18 - 1px) calc(100% / 18));
 }
 
 #xp-fill {
@@ -780,151 +826,110 @@ body:not(.in-game) #pov-orbit-bar {
     transition: width 0.14s steps(8, end);
 }
 
-#health-text,
-#armor-text,
-#xp-text {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--mc-text-light);
-    min-width: 44px;
-    text-align: right;
-    text-shadow: 2px 2px 0 #000000;
-}
-
-#xp-text {
-    color: var(--mc-xp);
-    text-shadow: 2px 2px 0 #0d1f04, -1px -1px 0 #0d1f04;
+.stat-icon {
+    display: inline-flex;
+    align-items: center;
 }
 
 /* ==========================================
-   HOTBAR (MINECRAFT DARK BAR + WHITE SELECTOR)
+   HOTBAR (AUTHENTIC MINECRAFT DARK BAR)
    ========================================== */
 #hotbar-wrapper {
     position: fixed;
-    bottom: max(14px, env(safe-area-inset-bottom));
+    bottom: max(10px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 6px;
-    background: rgba(28, 28, 28, 0.88);
-    border: 2px solid #111111;
-    box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #141414, 0 6px 0 rgba(0, 0, 0, 0.45);
-    padding: 5px;
-    border-radius: 0;
     z-index: 30;
 }
 
 #hotbar-container {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+    padding: 3px;
+    background: rgba(22, 22, 22, 0.74);
+    border: 2px solid #111111;
+    box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.2), inset -2px -2px 0 rgba(0, 0, 0, 0.6), 0 4px 0 rgba(0, 0, 0, 0.4);
 }
 
 .hotbar-slot {
-    width: 58px;
-    height: 58px;
+    width: 48px;
+    height: 48px;
     flex-shrink: 0;
     border-radius: 0;
-    background: rgba(139, 139, 139, 0.82);
-    border: 2px solid #2b2b2b;
-    box-shadow: var(--mc-bevel-slot);
+    background: rgba(139, 139, 139, 0.36);
+    border: 2px solid rgba(55, 55, 55, 0.9);
+    box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35), inset -2px -2px 0 rgba(255, 255, 255, 0.22);
     color: var(--mc-text-light);
     font-family: var(--font-main);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 4px;
+    padding: 2px;
     cursor: pointer;
     position: relative;
 }
 
 .hotbar-slot:hover {
-    background: rgba(162, 162, 162, 0.92);
+    background: rgba(170, 170, 170, 0.5);
 }
 
 .hotbar-slot.active {
-    background: rgba(152, 152, 152, 0.96);
-    border-color: #ffffff;
-    outline: 3px solid #f0f0f0;
-    outline-offset: -1px;
-    box-shadow: 0 0 0 5px #141414, inset 2px 2px 0 #ffffff, inset -2px -2px 0 #555555;
-    z-index: 2;
-}
-
-.slot-num {
-    position: absolute;
-    top: 2px;
-    left: 4px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #e5e5e5;
-    text-shadow: 1px 1px 0 #000000;
-    font-variant-numeric: tabular-nums;
-}
-
-.hotbar-slot.active .slot-num {
-    color: var(--mc-yellow);
+    background: rgba(168, 168, 168, 0.52);
+    border: 3px solid #f5f5f5;
+    outline: 2px solid #141414;
+    outline-offset: 0;
+    box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #8a8a8a;
+    transform: scale(1.06);
+    z-index: 3;
 }
 
 .block-preview {
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.block-name {
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: #ffffff;
-    text-shadow: 1px 1px 0 #000000;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.hotbar-slot.active .block-name {
-    color: var(--mc-gold);
-}
-
 .hotbar-slot.empty-slot {
-    opacity: 0.65;
+    opacity: 0.55;
 }
 
 .hotbar-slot .slot-count {
     position: absolute;
-    top: 2px;
-    right: 4px;
-    font-size: 0.74rem;
+    bottom: 1px;
+    right: 3px;
+    font-size: 0.82rem;
     font-weight: 700;
+    line-height: 1;
     color: #ffffff;
-    text-shadow: 2px 2px 0 #000000;
+    text-shadow: 2px 2px 0 #000000, -1px -1px 0 #000000;
     font-variant-numeric: tabular-nums;
 }
 
 #open-block-picker-btn {
     flex-shrink: 0;
-    min-width: 60px;
+    width: 48px;
+    height: 48px;
     border-radius: 0;
-    background: var(--mc-btn-stone);
+    background: rgba(88, 88, 88, 0.88);
     border: 2px solid var(--mc-border-black);
     box-shadow: var(--mc-bevel-raised);
     color: #ffffff;
     text-shadow: var(--mc-text-shadow-sm);
     font-family: var(--font-main);
-    font-size: 0.74rem;
+    font-size: 0.64rem;
     font-weight: 700;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 4px 8px;
+    gap: 1px;
+    padding: 2px;
     cursor: pointer;
 }
 
@@ -2491,42 +2496,30 @@ body.is-mobile #guide-panel {
         display: flex;
     }
 
-    #status-bars-row {
-        top: max(10px, env(safe-area-inset-top));
+    #top-right-badges {
+        top: max(56px, calc(env(safe-area-inset-top) + 46px));
         left: max(12px, env(safe-area-inset-left));
-        bottom: auto;
-        transform: none;
-        gap: 6px;
-        flex-wrap: wrap;
-        max-width: 52vw;
+        right: auto;
+        align-items: flex-start;
     }
 
-    #health-bar-container,
-    #armor-bar-container,
-    #xp-bar-container,
-    #held-item-badge {
-        padding: 4px 8px;
+    #mc-hud-stack {
+        bottom: 66px;
+        width: 242px;
     }
 
-    #health-bar {
-        width: 72px;
-        height: 9px;
-    }
-
-    #armor-bar,
-    #xp-bar {
-        width: 52px;
-        height: 9px;
+    .mc-stat-sprite {
+        width: 13px;
+        height: 13px;
     }
 
     #hotbar-wrapper {
         bottom: max(10px, env(safe-area-inset-bottom));
-        padding: 4px;
         gap: 4px;
     }
 
     #hotbar-container {
-        gap: 4px;
+        gap: 2px;
     }
 
     .hotbar-slot:nth-child(n + 6) {
@@ -2534,34 +2527,19 @@ body.is-mobile #guide-panel {
     }
 
     .hotbar-slot {
-        width: 48px;
-        height: 48px;
-        gap: 2px;
-    }
-
-    .hotbar-slot.active {
-        outline-width: 2px;
-        box-shadow: 0 0 0 4px #141414, inset 2px 2px 0 #ffffff, inset -2px -2px 0 #555555;
+        width: 44px;
+        height: 44px;
     }
 
     .block-preview {
-        width: 22px;
-        height: 22px;
-    }
-
-    .block-name {
-        font-size: 0.68rem;
-    }
-
-    .slot-num {
-        display: none;
+        width: 28px;
+        height: 28px;
     }
 
     #open-block-picker-btn {
-        min-width: 52px;
-        height: 48px;
-        padding: 4px 6px;
-        font-size: 0.7rem;
+        width: 44px;
+        height: 44px;
+        font-size: 0.6rem;
     }
 
     .instructions {
@@ -3101,7 +3079,7 @@ body.is-mobile #guide-panel {
 
 #pov-orbit-bar {
     position: fixed;
-    bottom: 146px;
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 28;
@@ -3111,7 +3089,12 @@ body.is-mobile #guide-panel {
     background: var(--mc-hud-bg);
     border: 2px solid var(--mc-border-black);
     box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
-    padding: 4px;
+    padding: 4px 8px;
+    pointer-events: none;
+}
+
+body:not(.is-mobile) #pov-orbit-bar .orbit-btn {
+    display: none;
 }
 
 .orbit-btn {
@@ -3127,6 +3110,7 @@ body.is-mobile #guide-panel {
     cursor: pointer;
     min-width: 34px;
     touch-action: manipulation;
+    pointer-events: auto;
 }
 
 .orbit-btn:hover,
@@ -3136,12 +3120,34 @@ body.is-mobile #guide-panel {
 }
 
 .orbit-hint {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 700;
     color: var(--mc-gold);
-    padding: 0 5px;
+    padding: 0 4px;
     text-shadow: var(--mc-text-shadow-sm);
     white-space: nowrap;
+}
+
+#character-search-input {
+    min-width: 210px;
+    flex: 1 1 190px;
+    max-width: 280px;
+    background: #242424;
+    color: #ffffff;
+    border: 2px solid #111111;
+    box-shadow: var(--mc-bevel-slot);
+    font-family: var(--font-main);
+    font-size: 0.84rem;
+    padding: 6px 10px;
+    outline: none;
+}
+
+#character-search-input:focus {
+    border-color: var(--mc-yellow);
+}
+
+#character-search-input::placeholder {
+    color: #9ca3af;
 }
 
 .player-skin-name {
@@ -3167,10 +3173,14 @@ body.is-mobile #guide-panel {
 @media (max-width: 950px) {
     #pov-orbit-bar {
         top: max(58px, calc(env(safe-area-inset-top) + 48px));
-        bottom: auto;
         left: auto;
         right: max(12px, env(safe-area-inset-right));
         transform: none;
+        padding: 4px;
+        pointer-events: auto;
+    }
+    body.is-mobile #pov-orbit-bar .orbit-btn {
+        display: inline-flex;
     }
     .orbit-hint {
         display: none;

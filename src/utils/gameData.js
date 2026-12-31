@@ -151,6 +151,65 @@ export function computeOrbitCameraOffset(aimYaw, aimPitch, orbitYaw, orbitPitch,
     };
 }
 
+export function dampScalar(current, target, lambda, dt) {
+    if (!Number.isFinite(dt) || dt <= 0) return current;
+    return current + (target - current) * (1 - Math.exp(-lambda * dt));
+}
+
+export function stepSmoothAngle(current, target, lambda, dt) {
+    if (!Number.isFinite(dt) || dt <= 0) return current;
+    const delta = ((target - current + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return current + delta * (1 - Math.exp(-lambda * dt));
+}
+
+export function stepSprintDoubleTap(lastTapMs, nowMs, windowMs = 280) {
+    if (lastTapMs > 0 && (nowMs - lastTapMs) <= windowMs) {
+        return { sprinting: true, nextLastTapMs: 0 };
+    }
+    return { sprinting: false, nextLastTapMs: nowMs };
+}
+
+export function stepHungerAndRegen({
+    health,
+    maxHealth = 100,
+    hunger,
+    maxHunger = 20,
+    isSurvival = false,
+    isMoving = false,
+    isSprinting = false,
+    dt = 0
+}) {
+    if (!Number.isFinite(dt) || dt <= 0) return { health, hunger };
+    let nextHealth = health;
+    let nextHunger = hunger;
+    if (!isSurvival) {
+        nextHunger = maxHunger;
+        if (nextHealth > 0 && nextHealth < maxHealth) {
+            nextHealth = Math.min(maxHealth, nextHealth + 1.5 * dt);
+        }
+        return { health: nextHealth, hunger: nextHunger };
+    }
+    const drain = isSprinting ? 0.22 * dt : (isMoving ? 0.045 * dt : 0);
+    nextHunger = Math.max(0, Math.min(maxHunger, nextHunger - drain));
+    if (nextHealth > 0 && nextHealth < maxHealth && nextHunger >= 18) {
+        nextHealth = Math.min(maxHealth, nextHealth + 2.5 * dt);
+        nextHunger = Math.max(0, nextHunger - 0.14 * dt);
+    }
+    return { health: nextHealth, hunger: nextHunger };
+}
+
+export function getIconHalfStates(value, maxValue, iconCount = 10) {
+    const safeMax = maxValue > 0 ? maxValue : 1;
+    const clamped = Math.max(0, Math.min(safeMax, Number.isFinite(value) ? value : 0));
+    const totalHalves = Math.ceil((clamped / safeMax) * iconCount * 2);
+    const states = [];
+    for (let i = 0; i < iconCount; i++) {
+        const rem = totalHalves - i * 2;
+        states.push(rem >= 2 ? 'full' : (rem === 1 ? 'half' : 'empty'));
+    }
+    return states;
+}
+
 export function getDimensionAutoSpawnTypes(dimension) {
     if (dimension === 'nether') return ['blaze'];
     if (dimension === 'end') return ['enderdragon'];
@@ -1103,14 +1162,14 @@ export const HOTBAR_ITEMS = [
     { type: 'end_portal_frame', label: 'End Frame', key: 'F1', category: 'redstone', nameId: 'End Portal Frame' },
     { type: 'eye_of_ender', label: 'Mata Ender', key: 'PageUp', category: 'redstone', nameId: 'Mata Ender' },
     { type: 'hand_drill', label: 'Bor Tangan', key: 'Insert', category: 'redstone', nameId: 'Bor Tangan' },
-    { type: 'coal_ore', label: 'Coal Ore', key: 'K', category: 'mineral', nameId: 'Bijih Batu Bara' },
+    { type: 'coal_ore', label: 'Coal Ore', key: 'F23', category: 'mineral', nameId: 'Bijih Batu Bara' },
     { type: 'iron_ore', label: 'Iron Ore', key: 'J', category: 'mineral', nameId: 'Bijih Besi' },
     { type: 'gold_ore', label: 'Gold Ore', key: 'N', category: 'mineral', nameId: 'Bijih Emas' },
     { type: 'lapis_ore', label: 'Lapis Ore', key: '\\', category: 'mineral', nameId: 'Bijih Lapis Lazuli' },
     { type: 'lapis_block', label: 'Lapis Blk', key: 'F16', category: 'mineral', nameId: 'Blok Lapis Lazuli' },
     { type: 'bookshelf', label: 'Bookshelf', key: '+', category: 'redstone', nameId: 'Rak Buku' },
-    { type: 'chest', label: 'Chest', key: 'C', category: 'redstone', nameId: 'Peti Penyimpanan' },
-    { type: 'crafting', label: 'Crafting', key: 'V', category: 'redstone', nameId: 'Meja Crafting' },
+    { type: 'chest', label: 'Chest', key: 'F25', category: 'redstone', nameId: 'Peti Penyimpanan' },
+    { type: 'crafting', label: 'Crafting', key: 'F24', category: 'redstone', nameId: 'Meja Crafting' },
     { type: 'enchanting_table', label: 'Enchant', key: ';', category: 'redstone', nameId: 'Meja Enchant' },
     { type: 'piston', label: 'Piston', key: 'X', category: 'redstone', nameId: 'Piston' },
     { type: 'rail', label: 'Rail', key: 'Z', category: 'redstone', nameId: 'Rel Kereta' },

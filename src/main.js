@@ -80,6 +80,7 @@ import {
     CHARACTER_ROSTER,
     normalizePlayerSkin,
     isThirdPersonCamera,
+    getIconHalfStates,
     createDefaultCharacterSettings,
     normalizeCharacterSettings,
     setAllCharactersEnabled,
@@ -528,6 +529,7 @@ function saveAllState(silent = false) {
         const playerState = {
             position: { x: player.position.x, y: player.position.y, z: player.position.z },
             health: player.health,
+            hunger: player.hunger,
             xp: player.xp,
             xpLevel: player.xpLevel,
             enchantSeed: player.enchantSeed,
@@ -557,6 +559,7 @@ function restorePlayerAndChests(keys = getModeStorageKeys(gameMode, currentDimen
                 player.camera.position.set(data.position.x, data.position.y + player.eyeHeight, data.position.z);
             }
             player.health = data.health !== undefined ? data.health : 100;
+            player.hunger = Number.isFinite(data.hunger) ? data.hunger : player.maxHunger;
             player.xp = data.xp !== undefined ? data.xp : 0;
             player.xpLevel = data.xpLevel !== undefined ? data.xpLevel : (isSurvivalRulesMode() ? 0 : 5);
             player.enchantSeed = data.enchantSeed || (Math.floor(Math.random() * 100000) + 1);
@@ -608,6 +611,7 @@ function updateOneBlockBadgeUI() {
 }
 
 function syncModeUI() {
+    player.isSurvivalMode = isSurvivalRulesMode();
     document.querySelectorAll('#game-mode-switch .mode-pill-btn').forEach(btn => {
         const btnMode = btn.getAttribute('data-mode');
         const isCurrent = btnMode === gameMode;
@@ -888,6 +892,22 @@ const hotbarContainer = document.getElementById('hotbar-container');
 const heldBadge = document.getElementById('held-item-badge');
 const heldBadgeIcon = document.getElementById('held-item-badge-icon');
 const heldBadgeName = document.getElementById('held-item-badge-name');
+const hotbarItemToast = document.getElementById('hotbar-item-toast');
+let hotbarToastTimer = null;
+
+function showHotbarItemToast(label) {
+    if (!hotbarItemToast) return;
+    if (!label) {
+        hotbarItemToast.classList.remove('show');
+        return;
+    }
+    hotbarItemToast.textContent = label;
+    hotbarItemToast.classList.add('show');
+    if (hotbarToastTimer) clearTimeout(hotbarToastTimer);
+    hotbarToastTimer = setTimeout(() => {
+        hotbarItemToast.classList.remove('show');
+    }, 2200);
+}
 
 function buildHotbarDOM() {
     if (!hotbarContainer) return;
@@ -905,18 +925,13 @@ function buildHotbarDOM() {
             btn.setAttribute('role', 'option');
             btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
             if (item) {
-                const meta = HOTBAR_BY_TYPE.get(item.type);
-                const label = meta ? meta.label : getItemName(item.type);
                 btn.title = `${getItemName(item.type)} (${item.count}) — [${index + 1}]`;
                 btn.innerHTML = `
-                    <span class="slot-num">${index + 1}</span>
+                    <div class="block-preview">${getItemVisualHTML(item.type, 30)}</div>
                     ${item.count > 1 ? `<span class="slot-count">${item.count}</span>` : ''}
-                    <div class="block-preview">${getItemVisualHTML(item.type, 24)}</div>
-                    <span class="block-name">${label}</span>
                 `;
             } else {
                 btn.title = `Slot Kosong (${index + 1})`;
-                btn.innerHTML = `<span class="slot-num">${index + 1}</span>`;
             }
             btn.addEventListener('click', () => {
                 selectHotbarSlot(index);
@@ -936,11 +951,7 @@ function buildHotbarDOM() {
         btn.title = `${meta.nameId} (${index + 1})`;
         btn.setAttribute('role', 'option');
         btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        btn.innerHTML = `
-            <span class="slot-num">${index + 1}</span>
-            <div class="block-preview">${getItemVisualHTML(type, 24)}</div>
-            <span class="block-name">${meta.label}</span>
-        `;
+        btn.innerHTML = `<div class="block-preview">${getItemVisualHTML(type, 30)}</div>`;
         btn.addEventListener('click', () => {
             selectHotbarSlot(index);
         });
@@ -987,6 +998,7 @@ function selectHotbarSlot(index) {
     });
 
     syncHeldVisual();
+    showHotbarItemToast(selectedBlockType ? getItemName(selectedBlockType) : '');
 }
 
 function pickBlockIntoLoadout(blockType) {
@@ -1006,6 +1018,7 @@ function pickBlockIntoLoadout(blockType) {
         selectHotbarSlot(nextIndex);
     }
     syncHeldVisual();
+    showHotbarItemToast(getItemName(blockType));
 }
 
 function equipBagItemToHand(slotIndex) {
@@ -1013,6 +1026,7 @@ function equipBagItemToHand(slotIndex) {
     if (!item) return;
     equippedBagSlot = slotIndex;
     selectedBlockType = item.type;
+    showHotbarItemToast(getItemName(item.type));
 
     const slots = hotbarContainer ? hotbarContainer.querySelectorAll('.hotbar-slot') : [];
     slots.forEach(slotEl => {
@@ -1086,6 +1100,7 @@ document.querySelectorAll('#picker-category-tabs .filter-tab').forEach(tab => {
 // ==========================================
 
 let activeCharacterGroup = 'all';
+let characterSearchQuery = '';
 
 function loadCharacterSettings() {
     try {
@@ -1173,16 +1188,18 @@ function renderCharacterToggleUI() {
     const footerTip = document.querySelector('#characters-modal .modal-footer .info-tip');
     if (footerTip) {
         footerTip.textContent = isPlayerTab
-            ? 'Pilih karakter yang ingin kamu mainkan. Gunakan F5 atau Alt+Mouse untuk memutar sudut pandang 360°.'
+            ? 'Pilih karakter (pintasan K). Gunakan V/F5 untuk POV, tahan C atau Alt+Mouse untuk putar 360°.'
             : 'Semua karakter bawaan OFF. Nyalakan karakter yang ingin dimunculkan di dunia.';
     }
 
     const grid = document.getElementById('characters-toggle-grid');
     if (!grid) return;
     grid.innerHTML = '';
+    const query = characterSearchQuery.trim().toLowerCase();
 
     CHARACTER_ROSTER.forEach(entry => {
         if (activeCharacterGroup !== 'all' && entry.group !== activeCharacterGroup) return;
+        if (query && !entry.name.toLowerCase().includes(query) && !entry.role.toLowerCase().includes(query) && !entry.type.toLowerCase().includes(query)) return;
         const btn = document.createElement('button');
         btn.type = 'button';
 
@@ -1204,11 +1221,21 @@ function renderCharacterToggleUI() {
                 sounds.playClickSound();
                 const MobCls = ALL_CHARACTER_CLASSES[entry.type];
                 player.setCharacterSkin(entry.type, MobCls);
-                if (hasGameStarted && player.cameraMode === 'first') {
-                    player.setCameraMode('third_front', true);
+                const inGameNow = document.body.classList.contains('in-game');
+                if (inGameNow) {
+                    if (player.cameraMode === 'first') {
+                        player.setCameraMode('third_front', true);
+                    }
+                    const modal = document.getElementById('characters-modal');
+                    if (modal) modal.style.display = 'none';
+                    syncPlayerSkinLabels();
+                    if (!player.isTouch) {
+                        player.controls.lock?.();
+                    }
+                } else {
+                    gameRenderer.render();
+                    renderCharacterToggleUI();
                 }
-                gameRenderer.render();
-                renderCharacterToggleUI();
             });
         } else {
             const enabled = isCharacterEnabled(entry.type);
@@ -1285,8 +1312,18 @@ function openCharactersModal(tab = 'spawn') {
     const modal = document.getElementById('characters-modal');
     if (!modal) return;
     activeCharactersTab = tab === 'player' ? 'player' : 'spawn';
-    modal.style.display = 'flex';
+    characterSearchQuery = '';
+    const searchInput = document.getElementById('character-search-input');
+    if (searchInput) searchInput.value = '';
+    if (document.body.classList.contains('in-game')) {
+        openGameplayModal('characters-modal');
+    } else {
+        modal.style.display = 'flex';
+    }
     renderCharacterToggleUI();
+    if (!player.isTouch && searchInput) {
+        setTimeout(() => searchInput.focus(), 20);
+    }
 }
 
 function closeCharactersModal() {
@@ -1296,6 +1333,20 @@ function closeCharactersModal() {
         player.controls.lock?.();
     }
 }
+
+document.getElementById('character-search-input')?.addEventListener('input', (e) => {
+    characterSearchQuery = e.target.value || '';
+    renderCharacterToggleUI();
+});
+document.getElementById('character-search-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && activeCharactersTab === 'player') {
+        const firstCard = document.querySelector('#characters-toggle-grid .character-toggle-card');
+        if (firstCard) {
+            e.preventDefault();
+            firstCard.click();
+        }
+    }
+});
 
 document.getElementById('overlay-skin-btn')?.addEventListener('click', () => {
     sounds.playClickSound();
@@ -2393,6 +2444,25 @@ function handleSecondaryAction() {
         eatGoldenApple(heldSlotIdx);
         return;
     }
+    if (held && held.type === 'crop' && heldSlotIdx !== null && isSurvivalRulesMode() && player.hunger < player.maxHunger) {
+        const item = player.inventory[heldSlotIdx];
+        if (item && item.count > 0) {
+            item.count--;
+            if (item.count <= 0) {
+                player.inventory[heldSlotIdx] = null;
+                if (equippedBagSlot === heldSlotIdx) equippedBagSlot = null;
+            }
+            player.hunger = Math.min(player.maxHunger, player.hunger + 4);
+            player.health = Math.min(player.maxHealth, player.health + 10);
+            updateHungerUI();
+            updateHealthUI();
+            updateInventoryUI();
+            syncHeldVisual();
+            sounds.playClickSound();
+            game.showNotification('Gandum dimakan (+4 Lapar, +10 HP).');
+            return;
+        }
+    }
     if (held && held.type === 'bow') {
         shootPlayerArrow();
         return;
@@ -2705,13 +2775,35 @@ function handleSecondaryAction() {
 // DESKTOP MOUSE, KEYBOARD & MOBILE INPUTS
 // ==========================================
 
+let heldMouseButton = null;
+let heldMouseTimer = 0;
+
 window.addEventListener('mousedown', (e) => {
-    if (!player.controls.isLocked || isAnyOverlayOpen()) return;
+    if (isAnyOverlayOpen()) return;
+    if (e.target === renderer.domElement && document.body.classList.contains('in-game') && !player.controls.isLocked && !player.isTouch) {
+        player.controls.lock?.();
+        return;
+    }
+    if (!player.controls.isLocked) return;
     const isRightClick = e.button === 2 || (e.button === 0 && (e.ctrlKey || e.metaKey));
     const isLeftClick = e.button === 0 && !e.ctrlKey && !e.metaKey;
 
-    if (isLeftClick) handlePrimaryAction();
-    else if (isRightClick) handleSecondaryAction();
+    if (isLeftClick) {
+        heldMouseButton = 'left';
+        heldMouseTimer = 0.26;
+        handlePrimaryAction();
+    } else if (isRightClick) {
+        heldMouseButton = 'right';
+        heldMouseTimer = 0.26;
+        handleSecondaryAction();
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    heldMouseButton = null;
+});
+window.addEventListener('blur', () => {
+    heldMouseButton = null;
 });
 
 // Direct block shortcuts outside digits 1-9 load the block into the active slot
@@ -2771,6 +2863,18 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
+    const typingInField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+    if (!typingInField && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        const charsEl = document.getElementById('characters-modal');
+        if (charsEl && charsEl.style.display !== 'none' && activeCharactersTab === 'player') {
+            closeCharactersModal();
+        } else {
+            openCharactersModal('player');
+        }
+        return;
+    }
+
     if (e.code === 'Slash') {
         e.preventDefault();
         toggleWorkbenchModal();
@@ -2824,7 +2928,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
-    if (e.key === 'F5') {
+    if (e.key === 'F5' || e.key === 'v' || e.key === 'V') {
         e.preventDefault();
         player.toggleCameraMode();
         return;
@@ -2847,6 +2951,10 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('wheel', (e) => {
     if (player.controls.isLocked && !isGameplayModalOpen()) {
+        if (player.isOrbiting && isThirdPersonCamera(player.cameraMode)) {
+            player.adjustOrbitZoom(e.deltaY > 0 ? 0.45 : -0.45);
+            return;
+        }
         const visibleCount = getVisibleHotbarCount();
         const delta = e.deltaY > 0 ? 1 : -1;
         const nextIndex = (activeHotbarIndex + delta + visibleCount) % visibleCount;
@@ -3372,7 +3480,9 @@ function eatGoldenApple(slotIndex) {
     }
 
     player.health = Math.min(player.maxHealth, player.health + 50);
+    player.hunger = player.maxHunger;
     updateHealthUI();
+    updateHungerUI();
     sounds.playEnchantSound();
     flashScreen('rgba(251, 191, 36, 0.3)', 120, 260);
     game.showNotification('Apel Emas dikonsumsi (+50 HP).');
@@ -4871,48 +4981,88 @@ function checkPressurePlates(dt = 0.016) {
 }
 
 // ==========================================
-// HUD BARS & ANIMATION LOOP
+// HUD BARS & ANIMATION LOOP (MINECRAFT PIXEL SPRITES)
 // ==========================================
 
-const armorBarContainer = document.getElementById('armor-bar-container');
-const armorFill = document.getElementById('armor-fill');
-const armorText = document.getElementById('armor-text');
+function mcHeartSVG(state) {
+    const fill = state === 'empty' ? '#3d3d3d' : '#ff1a1a';
+    const shine = state === 'empty' ? '#525252' : '#ffb4b4';
+    const body = state === 'half'
+        ? `<path d="M2 2h3v1h1v1h1v7H6v-1H5v-1H4V8H3V7H2V2z" fill="${fill}"/><rect x="3" y="3" width="1" height="1" fill="${shine}"/>`
+        : `<path d="M2 2h3v1h1v1h2V3h1V2h3v5h-1v1h-1v1H9v1H8v1H6v-1H5v-1H4V8H3V7H2V2z" fill="${fill}"/>${state === 'full' ? `<rect x="3" y="3" width="1" height="1" fill="${shine}"/>` : ''}`;
+    return `<svg class="mc-stat-sprite" viewBox="0 0 14 13" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 1h3v1h1v1h2V2h1V1h3v1h1v5h-1v1h-1v1h-1v1H9v1H8v1H6v-1H5v-1H4V9H3V8H2V7H1V2h1V1z" fill="#000"/><path d="M2 2h3v1h1v1h2V3h1V2h3v5h-1v1h-1v1H9v1H8v1H6v-1H5v-1H4V8H3V7H2V2z" fill="#2b2b2b"/>${body}</svg>`;
+}
+
+function mcArmorSVG(state) {
+    const fill = state === 'empty' ? '#3d3d3d' : '#d4d4d8';
+    const shade = state === 'empty' ? '#2c2c2c' : '#9ca3af';
+    const body = state === 'half'
+        ? `<path d="M2 2h3v2h2v7H3V6H2V2z" fill="${fill}"/><rect x="3" y="3" width="1" height="1" fill="#fff"/>`
+        : `<path d="M2 2h3v2h4V2h3v4h-1v5H3V6H2V2z" fill="${fill}"/><rect x="3" y="7" width="8" height="3" fill="${shade}"/>${state === 'full' ? '<rect x="3" y="3" width="1" height="1" fill="#fff"/>' : ''}`;
+    return `<svg class="mc-stat-sprite" viewBox="0 0 14 13" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h5v2h2V1h5v6h-1v5H2V7H1V1z" fill="#000"/><path d="M2 2h3v2h4V2h3v4h-1v5H3V6H2V2z" fill="#2b2b2b"/>${body}</svg>`;
+}
+
+function mcHungerSVG(state) {
+    const meat = state === 'empty' ? '#3b322c' : '#c06b2a';
+    const meatLight = state === 'empty' ? '#4d4139' : '#e59a54';
+    const bone = '#e5e5e5';
+    const draw = state === 'half'
+        ? `<path d="M5 3h4v2h1v3H7V6H5V3z" fill="${meat}"/><rect x="6" y="4" width="2" height="1" fill="${meatLight}"/>`
+        : `<path d="M5 2h5v1h1v5h-1v1H6V8H5V2z" fill="${meat}"/>${state === 'full' ? `<rect x="6" y="3" width="3" height="2" fill="${meatLight}"/>` : ''}`;
+    return `<svg class="mc-stat-sprite" viewBox="0 0 14 13" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 1h7v1h1v7h-1v1H7v1H5v1H2v-2h1V9h1V1z" fill="#000"/><path d="M5 2h5v1h1v5h-1v1H6V8H5V2z" fill="#2b231d"/>${draw}<path d="M3 9h2v1H4v1H2v-1h1V9z" fill="${bone}"/></svg>`;
+}
+
+const armorIconsRow = document.getElementById('armor-icons-row');
+const healthHeartsEl = document.getElementById('health-hearts');
+const hungerShanksEl = document.getElementById('hunger-shanks');
+const xpLevelNumEl = document.getElementById('xp-level-num');
+const xpFill = document.getElementById('xp-fill');
+
+let _lastHpHalf = -1;
+let _lastHungerHalf = -1;
+let _lastArmorHalf = -1;
 
 function updateArmorUI() {
-    if (!armorBarContainer || !armorFill || !armorText) return;
-    const percentage = Math.round(player.getArmorReduction() * 100);
-    if (percentage > 0) {
-        armorBarContainer.style.display = 'inline-flex';
-        armorFill.style.width = `${percentage}%`;
-        armorText.textContent = `${percentage}% DEF`;
-    } else {
-        armorBarContainer.style.display = 'none';
+    if (!armorIconsRow) return;
+    const pct = Math.max(0, Math.min(1, player.getArmorReduction()));
+    const half = Math.ceil(pct * 20);
+    if (half === _lastArmorHalf) return;
+    _lastArmorHalf = half;
+    if (half <= 0) {
+        armorIconsRow.style.display = 'none';
+        armorIconsRow.innerHTML = '';
+        return;
     }
+    armorIconsRow.style.display = 'flex';
+    armorIconsRow.innerHTML = getIconHalfStates(pct * 20, 20, 10).map(mcArmorSVG).join('');
 }
-
-const healthFill = document.getElementById('health-fill');
-const healthText = document.getElementById('health-text');
 
 function updateHealthUI() {
-    if (!healthFill || !healthText) return;
-    const percentage = Math.max(0, Math.min(100, player.health));
-    healthFill.style.width = `${percentage}%`;
-    healthText.textContent = `${Math.round(player.health)} HP`;
-
-    if (percentage < 30) healthFill.style.background = '#991b1b';
-    else if (percentage < 60) healthFill.style.background = '#ea580c';
-    else healthFill.style.background = '#dc2626';
+    if (!healthHeartsEl) return;
+    const clamped = Math.max(0, Math.min(player.maxHealth, player.health));
+    const half = Math.ceil((clamped / player.maxHealth) * 20);
+    if (half === _lastHpHalf) return;
+    _lastHpHalf = half;
+    healthHeartsEl.classList.toggle('is-low', half > 0 && half <= 4);
+    healthHeartsEl.innerHTML = getIconHalfStates(clamped, player.maxHealth, 10).map(mcHeartSVG).join('');
 }
 
-const xpFill = document.getElementById('xp-fill');
-const xpText = document.getElementById('xp-text');
+function updateHungerUI() {
+    if (!hungerShanksEl) return;
+    const clamped = Math.max(0, Math.min(player.maxHunger, player.hunger));
+    const half = Math.ceil((clamped / player.maxHunger) * 20);
+    if (half === _lastHungerHalf) return;
+    _lastHungerHalf = half;
+    hungerShanksEl.classList.toggle('is-low', half > 0 && half <= 6);
+    hungerShanksEl.innerHTML = getIconHalfStates(clamped, player.maxHunger, 10).reverse().map(mcHungerSVG).join('');
+}
 
 function updateXpUI() {
-    if (!xpFill || !xpText) return;
+    if (!xpFill || !xpLevelNumEl) return;
     const needed = getXpForNextLevel(player.xpLevel);
     const pct = Math.max(0, Math.min(100, Math.round((player.xp / needed) * 100)));
     xpFill.style.width = `${pct}%`;
-    xpText.textContent = `Lv. ${player.xpLevel}`;
+    xpLevelNumEl.textContent = String(player.xpLevel);
 }
 
 if (isSurvivalRulesMode()) {
@@ -4923,6 +5073,7 @@ if (isSurvivalRulesMode()) {
 syncModeUI();
 updateArmorUI();
 updateHealthUI();
+updateHungerUI();
 updateXpUI();
 updateInventoryUI();
 syncLaserBeams();
@@ -5058,7 +5209,17 @@ function animate() {
 
     const dt = Math.min(clock.getDelta(), 0.1);
 
+    if (heldMouseButton && player.controls.isLocked && !isGameplayModalOpen()) {
+        heldMouseTimer -= dt;
+        if (heldMouseTimer <= 0) {
+            heldMouseTimer = 0.26;
+            if (heldMouseButton === 'left') handlePrimaryAction();
+            else if (heldMouseButton === 'right') handleSecondaryAction();
+        }
+    }
+
     player.update(dt);
+    gameRenderer.updateEnvironment(dt);
 
     for (let i = game.mobs.length - 1; i >= 0; i--) {
         game.mobs[i].update(dt);
@@ -5113,6 +5274,7 @@ function animate() {
     checkHazardDamage(dt);
     checkNetherPortalTeleport(dt);
     updateHealthUI();
+    updateHungerUI();
     updateTargeting();
 
     world.liquidTimer += dt;

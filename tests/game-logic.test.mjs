@@ -18,6 +18,11 @@ import {
     isThirdPersonCamera,
     normalizePlayerSkin,
     computeOrbitCameraOffset,
+    dampScalar,
+    stepSmoothAngle,
+    stepSprintDoubleTap,
+    stepHungerAndRegen,
+    getIconHalfStates,
     getDimensionAutoSpawnTypes,
     checkGridAABB,
     rollUndergroundBlock,
@@ -2594,4 +2599,56 @@ test('360 orbit camera restores aim quaternion and player can switch skins to ex
         assert.ok(size.y <= 3.25, `Expected ${id} avatar auto-scaled to fit viewport (height=${size.y})`);
     }
     mockPlayer._avatarInstance?.cleanupMesh?.();
+});
+
+test('smooth camera damping, sprint double-tap, hunger/regen, icon half states, and reserved desktop keys', async () => {
+    // dampScalar moves monotonically toward target and returns current when dt <= 0
+    assert.equal(dampScalar(0, 10, 12, 0), 0);
+    const d1 = dampScalar(0, 10, 12, 0.05);
+    assert.ok(d1 > 0 && d1 < 10, `Expected smooth intermediate damp value, got ${d1}`);
+    const d2 = dampScalar(d1, 10, 12, 0.05);
+    assert.ok(d2 > d1 && d2 < 10);
+
+    // stepSmoothAngle takes shortest wrap path across +/- PI
+    const wrapped = stepSmoothAngle(Math.PI - 0.1, -Math.PI + 0.1, 15, 0.05);
+    assert.ok(wrapped > Math.PI - 0.1, `Expected shortest wrap forward across +PI, got ${wrapped}`);
+
+    // Double-tap W sprint helper
+    const firstTap = stepSprintDoubleTap(0, 1000);
+    assert.equal(firstTap.sprinting, false);
+    const secondTap = stepSprintDoubleTap(firstTap.nextLastTapMs, 1180);
+    assert.equal(secondTap.sprinting, true);
+    assert.equal(stepSprintDoubleTap(1000, 1500).sprinting, false);
+
+    // Hunger drain in survival & full-hunger regeneration
+    const freeplayRegen = stepHungerAndRegen({ health: 80, hunger: 20, isSurvival: false, isMoving: true, isSprinting: true, dt: 1 });
+    assert.equal(freeplayRegen.hunger, 20);
+    assert.ok(freeplayRegen.health > 80);
+
+    const survSprint = stepHungerAndRegen({ health: 80, hunger: 20, isSurvival: true, isMoving: true, isSprinting: true, dt: 2 });
+    assert.ok(survSprint.hunger < 20, 'Expected hunger to drain when sprinting in survival');
+    assert.ok(survSprint.health > 80, 'Expected health to regenerate when hunger >= 18');
+
+    // Half-icon states (10 icons = 20 half-units)
+    assert.deepEqual(getIconHalfStates(0, 100, 10), Array(10).fill('empty'));
+    assert.deepEqual(getIconHalfStates(100, 100, 10), Array(10).fill('full'));
+    const halfState = getIconHalfStates(5, 100, 10);
+    assert.equal(halfState[0], 'half');
+    assert.equal(halfState[1], 'empty');
+
+    // Desktop shortcut reservation & uniqueness
+    const keys = HOTBAR_ITEMS.map(item => item.key.toLowerCase());
+    assert.equal(new Set(keys).size, keys.length, 'Expected unique hotbar shortcut keys');
+    for (const reserved of ['f5', 'k', 'v', 'c']) {
+        assert.equal(keys.includes(reserved), false, `Expected ${reserved.toUpperCase()} reserved for desktop controls`);
+    }
+
+    // Orbit zoom offset clamping
+    const { Player } = await import('../src/player/player.js');
+    const mockPlayer = Object.create(Player.prototype);
+    mockPlayer._orbitZoomOffset = 0;
+    mockPlayer.adjustOrbitZoom(-10);
+    assert.equal(mockPlayer._orbitZoomOffset, -1.6);
+    mockPlayer.adjustOrbitZoom(20);
+    assert.equal(mockPlayer._orbitZoomOffset, 3.5);
 });

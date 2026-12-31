@@ -143,7 +143,8 @@ body:not(.in-game) #crosshair,
 body:not(.in-game) #context-prompt,
 body:not(.in-game) #mobile-joystick-container,
 body:not(.in-game) #mobile-actions-container,
-body:not(.in-game) #mobile-minecart-btn {
+body:not(.in-game) #mobile-minecart-btn,
+body:not(.in-game) #pov-orbit-bar {
     display: none !important;
 }
 
@@ -3096,6 +3097,84 @@ body.is-mobile #guide-panel {
     color: #e8c78a;
     opacity: 0.85;
     line-height: 1.1;
+}
+
+#pov-orbit-bar {
+    position: fixed;
+    bottom: 146px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 28;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--mc-hud-bg);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
+    padding: 4px;
+}
+
+.orbit-btn {
+    font-family: var(--font-main);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--mc-text-light);
+    text-shadow: var(--mc-text-shadow-sm);
+    background: var(--mc-btn-stone);
+    border: 2px solid var(--mc-border-black);
+    box-shadow: var(--mc-bevel-raised);
+    padding: 4px 10px;
+    cursor: pointer;
+    min-width: 34px;
+    touch-action: manipulation;
+}
+
+.orbit-btn:hover,
+.orbit-btn:active {
+    background: var(--mc-btn-hover);
+    color: var(--mc-gold);
+}
+
+.orbit-hint {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--mc-gold);
+    padding: 0 5px;
+    text-shadow: var(--mc-text-shadow-sm);
+    white-space: nowrap;
+}
+
+.player-skin-name {
+    font-family: var(--font-display);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--mc-yellow);
+    text-shadow: var(--mc-text-shadow-sm);
+}
+
+#inventory-skin-btn {
+    width: 100%;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+}
+
+.character-toggle-card.is-player-skin {
+    background: var(--mc-blue);
+    outline: 2px solid var(--mc-yellow);
+    outline-offset: -3px;
+}
+
+@media (max-width: 950px) {
+    #pov-orbit-bar {
+        top: max(58px, calc(env(safe-area-inset-top) + 48px));
+        bottom: auto;
+        left: auto;
+        right: max(12px, env(safe-area-inset-right));
+        transform: none;
+    }
+    .orbit-hint {
+        display: none;
+    }
 }
 
 @media (max-width: 739px) {

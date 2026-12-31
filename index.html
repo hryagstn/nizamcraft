@@ -78,9 +78,14 @@
                 </div>
                 <div class="overlay-cta-row">
                     <button id="play-button" type="button">Mulai Permainan</button>
+                    <button id="overlay-skin-btn" type="button" class="overlay-btn characters-trigger-btn">
+                        <span data-icon="user"></span>
+                        <span>Ganti Karakter</span>
+                        <span id="overlay-skin-name" class="char-count-pill">Steve</span>
+                    </button>
                     <button id="overlay-characters-btn" type="button" class="overlay-btn characters-trigger-btn">
                         <span data-icon="users"></span>
-                        <span>Karakter</span>
+                        <span>Spawn</span>
                         <span id="overlay-characters-count" class="char-count-pill">0/39</span>
                     </button>
                 </div>
@@ -164,7 +169,7 @@
         <span class="hint-dot">·</span>
         <span><kbd class="key-mini">H</kbd> Bantuan</span>
         <span class="hint-dot">·</span>
-        <span><kbd class="key-mini">F5</kbd> POV</span>
+        <span><kbd class="key-mini">F5</kbd> POV · <kbd class="key-mini">Alt+Mouse</kbd> Putar</span>
         <span class="hint-dot">·</span>
         <span><kbd class="key-mini">2x Spasi</kbd> Terbang</span>
     </div>
@@ -197,7 +202,7 @@
         </div>
         <div class="instruction-row">
             <span>Kamera Orang Ketiga</span>
-            <span><kbd class="key-mini">F5</kbd></span>
+            <span><kbd class="key-mini">F5</kbd> · <kbd class="key-mini">Alt+Mouse</kbd> Putar</span>
         </div>
         <div class="instruction-row">
             <span>Terbang / Mengapung</span>
@@ -280,6 +285,14 @@
         </div>
     </div>
 
+    <!-- Third-Person 360° Camera Orbit Bar (shown only in POV 3) -->
+    <div id="pov-orbit-bar" style="display: none;" role="toolbar" aria-label="Putar Kamera Karakter">
+        <button id="orbit-left-btn" type="button" class="orbit-btn" aria-label="Putar kamera ke kiri">◄</button>
+        <button id="orbit-flip-btn" type="button" class="orbit-btn orbit-flip" aria-label="Balik kamera depan atau belakang">Depan/Belakang</button>
+        <button id="orbit-right-btn" type="button" class="orbit-btn" aria-label="Putar kamera ke kanan">►</button>
+        <span class="orbit-hint">Alt+Mouse</span>
+    </div>
+
     <!-- Bottom Loadout Hotbar (9 Slots Desktop / 5 Slots Mobile) + Pinned Catalog Trigger -->
     <div id="hotbar-wrapper">
         <div id="hotbar-container" role="listbox" aria-label="Hotbar Blok Aktif">
@@ -357,11 +370,13 @@
                             </div>
                             <div class="player-preview-box">
                                 <div class="player-silhouette" data-icon="user"></div>
+                                <div id="player-skin-label" class="player-skin-name">Steve</div>
                                 <div class="armor-stats">
                                     <div id="stats-hp">HP: 100 / 100</div>
                                     <div id="stats-def">DEF: 0%</div>
                                     <div id="stats-xp">Level XP: 5</div>
                                 </div>
+                                <button id="inventory-skin-btn" type="button" class="ghost-mini-btn">Ganti Karakter</button>
                             </div>
                         </div>
                     </div>
@@ -550,7 +565,11 @@
             <div class="modal-header">
                 <div class="modal-title-group">
                     <span class="header-icon" data-icon="users"></span>
-                    <h2 id="characters-title">Switch Karakter</h2>
+                    <h2 id="characters-title">Karakter</h2>
+                    <div class="workbench-mode-switch" role="tablist" aria-label="Mode Karakter">
+                        <button id="char-tab-player" type="button" class="mode-switch-btn active" role="tab" aria-selected="true">Karakter Pemain</button>
+                        <button id="char-tab-spawn" type="button" class="mode-switch-btn" role="tab" aria-selected="false">Spawn Dunia</button>
+                    </div>
                     <span id="characters-active-badge" class="station-badge">0 / 39 Aktif</span>
                 </div>
                 <button id="close-characters-btn" type="button" class="close-btn" aria-label="Tutup Pengaturan Karakter">

@@ -10,7 +10,11 @@ import {
     computeArmorReduction,
     computeThornsDamage,
     stepFlightDoubleTap,
-    cycleCameraMode
+    cycleCameraMode,
+    isThirdPersonCamera,
+    computeOrbitCameraOffset,
+    normalizePlayerSkin,
+    CHARACTER_ROSTER
 } from '../utils/gameData.js';
 
 const MODAL_IDS = [
@@ -95,6 +99,20 @@ export class Player {
 
         this.cameraMode = 'first';
         this.thirdPersonDistance = 3.6;
+        this.orbitYaw = 0;
+        this.orbitPitch = 0.16;
+        this.isOrbiting = false;
+        this._orbitHoldDir = 0;
+        this._savedCamPos = new THREE.Vector3();
+        this._savedCamQuat = new THREE.Quaternion();
+        this._lockedAimQuat = new THREE.Quaternion();
+        this._focusPos = new THREE.Vector3();
+        this._orbitDir = new THREE.Vector3();
+        this._renderCamApplied = false;
+        this.characterSkin = 'steve';
+        this._avatarInstance = null;
+        this._avatarVisualHeight = 1.8;
+        this.handMesh = null;
         this.avatarGroup = null;
         this.avatarHead = null;
         this.avatarLArm = null;
@@ -104,6 +122,7 @@ export class Player {
         this.avatarWalkPhase = 0;
         this.onFlightChange = null;
         this.onCameraModeChange = null;
+        this.onSkinChange = null;
         this._eyePos = new THREE.Vector3();
         this._lookDir = new THREE.Vector3();
 
@@ -256,22 +275,162 @@ export class Player {
     }
 
     setCameraMode(mode, silent = false) {
-        const next = mode === 'third' ? 'third' : 'first';
+        const next = mode === 'third'
+            ? 'third_back'
+            : (mode === 'third_back' || mode === 'third_front' ? mode : 'first');
         this.cameraMode = next;
+        if (next === 'third_back') {
+            this.orbitYaw = 0;
+            this.orbitPitch = 0.16;
+        } else if (next === 'third_front') {
+            this.orbitYaw = Math.PI;
+            this.orbitPitch = 0.16;
+        } else {
+            this.isOrbiting = false;
+            this._orbitHoldDir = 0;
+        }
+        const inThird = isThirdPersonCamera(next);
         if (this.handContainer) {
-            this.handContainer.visible = next === 'first';
+            this.handContainer.visible = !inThird;
         }
         if (this.avatarGroup) {
-            this.avatarGroup.visible = next === 'third';
+            this.avatarGroup.visible = inThird;
         }
         this.onCameraModeChange?.(this.cameraMode);
         if (!silent) {
-            this.showNotification(next === 'third' ? 'Kamera: Orang Ketiga (POV 3)' : 'Kamera: Orang Pertama (POV 1)');
+            const msg = next === 'first'
+                ? 'Kamera: Orang Pertama (POV 1)'
+                : (next === 'third_front'
+                    ? 'Kamera: Orang Ketiga Depan (Alt+Mouse untuk putar 360°)'
+                    : 'Kamera: Orang Ketiga Belakang (Alt+Mouse untuk putar 360°)');
+            this.showNotification(msg);
         }
     }
 
     toggleCameraMode() {
         this.setCameraMode(cycleCameraMode(this.cameraMode));
+    }
+
+    rotateOrbit(deltaYaw, deltaPitch = 0) {
+        if (!isThirdPersonCamera(this.cameraMode)) {
+            this.setCameraMode('third_back', true);
+        }
+        this.orbitYaw = (this.orbitYaw + deltaYaw) % (Math.PI * 2);
+        this.orbitPitch = Math.max(-0.55, Math.min(0.95, this.orbitPitch + deltaPitch));
+    }
+
+    flipOrbitFrontBack() {
+        if (!isThirdPersonCamera(this.cameraMode)) {
+            this.setCameraMode('third_front', true);
+            return;
+        }
+        const norm = ((this.orbitYaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const showingFront = norm > Math.PI * 0.5 && norm < Math.PI * 1.5;
+        this.setCameraMode(showingFront ? 'third_back' : 'third_front', true);
+    }
+
+    setOrbitHold(dir) {
+        this._orbitHoldDir = Math.sign(dir || 0);
+    }
+
+    applyRenderCamera() {
+        this._savedCamPos.copy(this.camera.position);
+        this._savedCamQuat.copy(this.camera.quaternion);
+        if (!isThirdPersonCamera(this.cameraMode)) {
+            this._renderCamApplied = false;
+            return;
+        }
+        this._renderCamApplied = true;
+        this.camera.getWorldDirection(this._lookDir);
+        const aimYaw = Math.atan2(this._lookDir.x, this._lookDir.z);
+        const aimPitch = Math.asin(Math.max(-0.95, Math.min(0.95, this._lookDir.y)));
+        const focusY = this.position.y + Math.min(2.1, this._avatarVisualHeight * 0.68);
+        this._focusPos.set(this.position.x, focusY, this.position.z);
+
+        const off = computeOrbitCameraOffset(aimYaw, aimPitch, this.orbitYaw, this.orbitPitch, this.thirdPersonDistance);
+        this._orbitDir.set(off.dirX, off.dirY, off.dirZ).normalize();
+        const camHit = this.world?.raycastBlock?.(this._focusPos, this._orbitDir, this.thirdPersonDistance);
+        const safeDist = camHit ? Math.max(0.85, camHit.distance - 0.35) : this.thirdPersonDistance;
+
+        this.camera.position.copy(this._focusPos).addScaledVector(this._orbitDir, safeDist);
+        this.camera.lookAt(this._focusPos);
+    }
+
+    restoreAimCamera() {
+        if (!this._renderCamApplied) return;
+        this.camera.position.copy(this._savedCamPos);
+        this.camera.quaternion.copy(this._savedCamQuat);
+        this._renderCamApplied = false;
+    }
+
+    setCharacterSkin(type, MobClass = null, silent = false) {
+        const skinType = normalizePlayerSkin(type);
+        const prevInst = this._avatarInstance;
+        if (prevInst) {
+            prevInst.cleanupMesh?.();
+            this._avatarInstance = null;
+        }
+        if (this.avatarGroup) {
+            while (this.avatarGroup.children.length > 0) {
+                const child = this.avatarGroup.children[0];
+                this.avatarGroup.remove(child);
+                child.traverse?.(node => {
+                    if (node.isMesh && node.geometry) node.geometry.dispose();
+                });
+            }
+            this.avatarHead = null;
+            this.avatarLArm = null;
+            this.avatarRArm = null;
+            this.avatarLLeg = null;
+            this.avatarRLeg = null;
+
+            if (MobClass) {
+                const mockGame = {
+                    player: this,
+                    mobs: [],
+                    particles: [],
+                    arrows: [],
+                    showNotification() {},
+                    onMobDefeated() {}
+                };
+                const inst = new MobClass(0, 0, 0, this.avatarGroup, this.world, mockGame);
+                inst.mesh.position.set(0, 0, 0);
+                inst.mesh.rotation.set(0, 0, 0);
+                inst.mesh.updateMatrixWorld?.(true);
+
+                const box = new THREE.Box3().setFromObject(inst.mesh);
+                const size = new THREE.Vector3();
+                box.getSize(size);
+                const maxH = 3.1;
+                const maxW = 3.4;
+                const horizMax = Math.max(size.x, size.z, 0.01);
+                const vertMax = Math.max(size.y, 0.01);
+                const scale = Math.min(vertMax > maxH ? maxH / vertMax : 1, horizMax > maxW ? maxW / horizMax : 1, 1);
+                inst.mesh.scale.multiplyScalar(scale);
+                inst.mesh.position.y = Number.isFinite(box.min.y) ? -box.min.y * scale : 0;
+
+                this._avatarVisualHeight = Math.max(0.8, vertMax * scale);
+                this.thirdPersonDistance = Math.max(3.6, Math.min(5.6, this._avatarVisualHeight * 1.48));
+                this._avatarInstance = inst;
+            } else {
+                this._buildDefaultSteveAvatar(this.avatarGroup);
+                this._avatarVisualHeight = 1.8;
+                this.thirdPersonDistance = 3.6;
+            }
+            this.avatarGroup.visible = isThirdPersonCamera(this.cameraMode);
+        }
+
+        this.characterSkin = skinType;
+        if (this.handMesh?.material?.color) {
+            const rosterEntry = CHARACTER_ROSTER.find(e => e.type === skinType);
+            const handColor = skinType === 'steve' ? 0xe0a96d : (rosterEntry?.color || 0xe0a96d);
+            this.handMesh.material.color.set(handColor);
+        }
+        this.onSkinChange?.(skinType);
+        if (!silent) {
+            const entry = CHARACTER_ROSTER.find(e => e.type === skinType);
+            this.showNotification(`Karakter pemain diganti ke ${entry?.name || skinType}!`);
+        }
     }
 
     setupInput() {
@@ -309,6 +468,16 @@ export class Player {
                 case 'ShiftRight':
                     this.keys.shift = true;
                     break;
+                case 'AltLeft':
+                case 'AltRight':
+                    if (isThirdPersonCamera(this.cameraMode)) {
+                        event.preventDefault();
+                        if (!this.isOrbiting) {
+                            this.isOrbiting = true;
+                            this._lockedAimQuat.copy(this.camera.quaternion);
+                        }
+                    }
+                    break;
             }
         };
 
@@ -337,11 +506,37 @@ export class Player {
                 case 'ShiftRight':
                     this.keys.shift = false;
                     break;
+                case 'AltLeft':
+                case 'AltRight':
+                    this.isOrbiting = false;
+                    break;
             }
         };
 
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', () => {
+            this.isOrbiting = false;
+            this._orbitHoldDir = 0;
+        });
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 1 && this.controls.isLocked && isThirdPersonCamera(this.cameraMode) && !isAnyOverlayOpen()) {
+                e.preventDefault();
+                this.isOrbiting = true;
+                this._lockedAimQuat.copy(this.camera.quaternion);
+            }
+        });
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 1) {
+                this.isOrbiting = false;
+            }
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (this.isOrbiting && this.controls.isLocked && isThirdPersonCamera(this.cameraMode) && !isAnyOverlayOpen()) {
+                this.rotateOrbit(-(e.movementX || 0) * 0.006, (e.movementY || 0) * 0.005);
+                this.camera.quaternion.copy(this._lockedAimQuat);
+            }
+        });
     }
 
     checkCollisions(pos, preferTop = true) {
@@ -560,42 +755,83 @@ export class Player {
             this.showNotification('Kamu terjatuh ke Void dan kembali ke titik awal.');
         }
 
+        if (this._orbitHoldDir !== 0 && isThirdPersonCamera(this.cameraMode)) {
+            this.rotateOrbit(this._orbitHoldDir * 2.4 * dt, 0);
+        }
+
         const eyePos = this.getEyePosition(this._eyePos);
         this.camera.getWorldDirection(this._lookDir);
-        if (this.cameraMode === 'third') {
-            const backDir = this._lookDir.clone().negate();
-            const camHit = this.world.raycastBlock(eyePos, backDir, this.thirdPersonDistance);
-            const safeDist = camHit ? Math.max(0.75, camHit.distance - 0.35) : this.thirdPersonDistance;
-            this.camera.position.copy(eyePos).addScaledVector(backDir, safeDist);
-            if (!this.world.getBlockAt(Math.round(this.camera.position.x), Math.round(this.camera.position.y + 0.25), Math.round(this.camera.position.z))) {
-                this.camera.position.y += 0.22;
-            }
-        } else {
-            this.camera.position.copy(eyePos);
-        }
+        this.camera.position.copy(eyePos);
 
         if (this.avatarGroup) {
             this.avatarGroup.position.copy(this.position);
             this.avatarGroup.rotation.y = Math.atan2(this._lookDir.x, this._lookDir.z);
-            if (this.avatarHead) {
-                this.avatarHead.rotation.x = -Math.asin(Math.max(-0.95, Math.min(0.95, this._lookDir.y)));
-            }
             const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
             if (horizSpeed > 0.2) {
                 this.avatarWalkPhase += dt * (this.isFlying ? 4.5 : 8.5);
             }
             const swing = horizSpeed > 0.2 ? Math.sin(this.avatarWalkPhase) * (this.isFlying ? 0.22 : 0.6) : 0;
-            if (this.avatarLLeg && this.avatarRLeg) {
-                this.avatarLLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
-                this.avatarRLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
-            }
-            if (this.avatarLArm && this.avatarRArm) {
-                this.avatarLArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
-                if (this.isSwinging) {
-                    const progress = this.swingTimer / this.swingDuration;
-                    this.avatarRArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
-                } else {
-                    this.avatarRArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+            const inst = this._avatarInstance;
+
+            if (inst) {
+                if (inst.lLeg && inst.rLeg) {
+                    inst.lLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
+                    inst.rLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
+                }
+                if (inst.lArm && inst.rArm) {
+                    inst.lArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
+                    if (this.isSwinging) {
+                        const progress = this.swingTimer / this.swingDuration;
+                        inst.rArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
+                    } else {
+                        inst.rArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+                    }
+                }
+                if (inst.flLeg && inst.frLeg && inst.blLeg && inst.brLeg) {
+                    inst.flLeg.rotation.x = swing;
+                    inst.brLeg.rotation.x = swing;
+                    inst.frLeg.rotation.x = -swing;
+                    inst.blLeg.rotation.x = -swing;
+                }
+                if (inst.tailGroup) {
+                    inst.tailGroup.rotation.z = Math.sin(this.avatarWalkPhase * 1.2) * 0.18;
+                }
+                if (inst.leftWing && inst.rightWing) {
+                    const flap = Math.sin(this.avatarWalkPhase * 1.1 + performance.now() * 0.005) * 0.42;
+                    inst.leftWing.rotation.z = flap;
+                    inst.rightWing.rotation.z = -flap;
+                }
+                if (Array.isArray(inst.spiderLegs)) {
+                    inst.spiderLegs.forEach((leg, idx) => {
+                        if (leg?.rotation) leg.rotation.x = (idx % 2 === 0 ? 1 : -1) * swing * 0.45;
+                    });
+                }
+                if (Array.isArray(inst.blazeRods)) {
+                    inst.blazeRods.forEach((rod, idx) => {
+                        if (rod?.position) {
+                            const angle = performance.now() * 0.003 + idx * ((Math.PI * 2) / inst.blazeRods.length);
+                            const r = idx < 4 ? 0.55 : 0.82;
+                            rod.position.x = Math.cos(angle) * r;
+                            rod.position.z = Math.sin(angle) * r;
+                        }
+                    });
+                }
+            } else {
+                if (this.avatarHead) {
+                    this.avatarHead.rotation.x = -Math.asin(Math.max(-0.95, Math.min(0.95, this._lookDir.y)));
+                }
+                if (this.avatarLLeg && this.avatarRLeg) {
+                    this.avatarLLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
+                    this.avatarRLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
+                }
+                if (this.avatarLArm && this.avatarRArm) {
+                    this.avatarLArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
+                    if (this.isSwinging) {
+                        const progress = this.swingTimer / this.swingDuration;
+                        this.avatarRArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
+                    } else {
+                        this.avatarRArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+                    }
                 }
             }
         }
@@ -854,6 +1090,7 @@ export class Player {
         const handMat = new THREE.MeshLambertMaterial({ color: 0xe0a96d });
         const handMesh = new THREE.Mesh(handGeo, handMat);
         handMesh.position.set(0, 0, 0.05);
+        this.handMesh = handMesh;
         this.handContainer.add(handMesh);
 
         this.camera.add(this.handContainer);
@@ -866,6 +1103,13 @@ export class Player {
     initAvatar(scene) {
         if (this.avatarGroup) return;
         const group = new THREE.Group();
+        this._buildDefaultSteveAvatar(group);
+        group.visible = isThirdPersonCamera(this.cameraMode);
+        this.avatarGroup = group;
+        scene.add(group);
+    }
+
+    _buildDefaultSteveAvatar(group) {
         const skinMat = new THREE.MeshLambertMaterial({ color: 0xb58567 });
         const hairMat = new THREE.MeshLambertMaterial({ color: 0x432d1c });
         const faceMat = new THREE.MeshLambertMaterial({ map: textures.playerFace });
@@ -918,10 +1162,6 @@ export class Player {
         };
         this.avatarLLeg = makeLeg(-0.12);
         this.avatarRLeg = makeLeg(0.12);
-
-        group.visible = this.cameraMode === 'third';
-        this.avatarGroup = group;
-        scene.add(group);
     }
 
     disposeHeldObject(obj) {

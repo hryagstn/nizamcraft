@@ -120,7 +120,35 @@ export function stepFlightDoubleTap(lastTapMs, nowMs, isFlying, windowMs = 340) 
 }
 
 export function cycleCameraMode(currentMode) {
-    return currentMode === 'third' ? 'first' : 'third';
+    if (currentMode === 'first') return 'third_back';
+    if (currentMode === 'third_back' || currentMode === 'third') return 'third_front';
+    return 'first';
+}
+
+export function isThirdPersonCamera(mode) {
+    return mode === 'third_back' || mode === 'third_front' || mode === 'third';
+}
+
+export function normalizePlayerSkin(type) {
+    if (!type || typeof type !== 'string') return 'steve';
+    return CHARACTER_ROSTER.some(entry => entry.type === type) ? type : 'steve';
+}
+
+export function computeOrbitCameraOffset(aimYaw, aimPitch, orbitYaw, orbitPitch, distance) {
+    const camYaw = aimYaw + Math.PI + orbitYaw;
+    const camPitch = Math.max(-0.55, Math.min(1.05, -aimPitch * 0.6 + orbitPitch));
+    const cosP = Math.cos(camPitch);
+    const dirX = Math.sin(camYaw) * cosP;
+    const dirY = Math.sin(camPitch);
+    const dirZ = Math.cos(camYaw) * cosP;
+    return {
+        dirX,
+        dirY,
+        dirZ,
+        x: dirX * distance,
+        y: dirY * distance,
+        z: dirZ * distance
+    };
 }
 
 export function getDimensionAutoSpawnTypes(dimension) {

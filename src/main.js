@@ -78,6 +78,8 @@ import {
     selectOrAssignHotbarSlot,
     HOTBAR_ITEMS,
     CHARACTER_ROSTER,
+    normalizePlayerSkin,
+    isThirdPersonCamera,
     createDefaultCharacterSettings,
     normalizeCharacterSettings,
     setAllCharactersEnabled,
@@ -102,6 +104,8 @@ document.querySelectorAll('[data-icon]').forEach(el => {
 const HOTBAR_BY_TYPE = new Map(HOTBAR_ITEMS.map(item => [item.type, item]));
 const CHARACTER_BY_TYPE = new Map(CHARACTER_ROSTER.map(char => [char.type, char]));
 const CHARACTER_SETTINGS_KEY = 'nizamcraft-characters';
+const PLAYER_SKIN_KEY = 'nizamcraft-player-skin';
+let activeCharactersTab = 'spawn';
 
 const game = {
     player: null,
@@ -1117,6 +1121,16 @@ function despawnCharacterType(type) {
     }
 }
 
+function syncPlayerSkinLabels() {
+    const skinType = player?.characterSkin || 'steve';
+    const meta = CHARACTER_BY_TYPE.get(skinType);
+    const label = meta ? meta.name : skinType;
+    const overlaySkinName = document.getElementById('overlay-skin-name');
+    if (overlaySkinName) overlaySkinName.textContent = label;
+    const invSkinName = document.getElementById('player-skin-label');
+    if (invSkinName) invSkinName.textContent = label;
+}
+
 function renderCharacterToggleUI() {
     const activeCount = countEnabledCharacters(characterSettings);
     const totalCount = CHARACTER_ROSTER.length;
@@ -1127,10 +1141,40 @@ function renderCharacterToggleUI() {
         countPill.classList.toggle('has-active', activeCount > 0);
     }
 
+    syncPlayerSkinLabels();
+
     const activeBadge = document.getElementById('characters-active-badge');
+    const isPlayerTab = activeCharactersTab === 'player';
     if (activeBadge) {
-        activeBadge.textContent = `${activeCount} / ${totalCount} Aktif`;
-        activeBadge.classList.toggle('emerald', activeCount > 0);
+        if (isPlayerTab) {
+            const meta = CHARACTER_BY_TYPE.get(player?.characterSkin || 'steve');
+            activeBadge.textContent = `Aktif: ${meta?.name || 'Steve'}`;
+            activeBadge.classList.add('emerald');
+        } else {
+            activeBadge.textContent = `${activeCount} / ${totalCount} Aktif`;
+            activeBadge.classList.toggle('emerald', activeCount > 0);
+        }
+    }
+
+    const bulkActions = document.querySelector('#characters-modal .characters-bulk-actions');
+    if (bulkActions) {
+        bulkActions.style.display = isPlayerTab ? 'none' : 'inline-flex';
+    }
+
+    const tabPlayer = document.getElementById('char-tab-player');
+    const tabSpawn = document.getElementById('char-tab-spawn');
+    if (tabPlayer && tabSpawn) {
+        tabPlayer.classList.toggle('active', isPlayerTab);
+        tabPlayer.setAttribute('aria-selected', isPlayerTab ? 'true' : 'false');
+        tabSpawn.classList.toggle('active', !isPlayerTab);
+        tabSpawn.setAttribute('aria-selected', !isPlayerTab ? 'true' : 'false');
+    }
+
+    const footerTip = document.querySelector('#characters-modal .modal-footer .info-tip');
+    if (footerTip) {
+        footerTip.textContent = isPlayerTab
+            ? 'Pilih karakter yang ingin kamu mainkan. Gunakan F5 atau Alt+Mouse untuk memutar sudut pandang 360°.'
+            : 'Semua karakter bawaan OFF. Nyalakan karakter yang ingin dimunculkan di dunia.';
     }
 
     const grid = document.getElementById('characters-toggle-grid');
@@ -1139,25 +1183,52 @@ function renderCharacterToggleUI() {
 
     CHARACTER_ROSTER.forEach(entry => {
         if (activeCharacterGroup !== 'all' && entry.group !== activeCharacterGroup) return;
-        const enabled = isCharacterEnabled(entry.type);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'character-toggle-card' + (enabled ? ' is-on' : '');
-        btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-        btn.innerHTML = `
-            <span class="char-card-left">
-                <span class="char-swatch" style="background:${entry.color};"></span>
-                <span class="char-meta">
-                    <span class="char-name">${entry.name}</span>
-                    <span class="char-role">${entry.role}</span>
+
+        if (isPlayerTab) {
+            const isActiveSkin = (player?.characterSkin || 'steve') === entry.type;
+            btn.className = 'character-toggle-card' + (isActiveSkin ? ' is-on is-player-skin' : '');
+            btn.setAttribute('aria-pressed', isActiveSkin ? 'true' : 'false');
+            btn.innerHTML = `
+                <span class="char-card-left">
+                    <span class="char-swatch" style="background:${entry.color};"></span>
+                    <span class="char-meta">
+                        <span class="char-name">${entry.name}</span>
+                        <span class="char-role">${entry.role}</span>
+                    </span>
                 </span>
-            </span>
-            <span class="toggle-pill">${enabled ? 'ON' : 'OFF'}</span>
-        `;
-        btn.addEventListener('click', () => {
-            sounds.playClickSound();
-            setCharacterEnabled(entry.type, !isCharacterEnabled(entry.type));
-        });
+                <span class="toggle-pill">${isActiveSkin ? 'AKTIF' : 'PAKAI'}</span>
+            `;
+            btn.addEventListener('click', () => {
+                sounds.playClickSound();
+                const MobCls = ALL_CHARACTER_CLASSES[entry.type];
+                player.setCharacterSkin(entry.type, MobCls);
+                if (hasGameStarted && player.cameraMode === 'first') {
+                    player.setCameraMode('third_front', true);
+                }
+                gameRenderer.render();
+                renderCharacterToggleUI();
+            });
+        } else {
+            const enabled = isCharacterEnabled(entry.type);
+            btn.className = 'character-toggle-card' + (enabled ? ' is-on' : '');
+            btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+            btn.innerHTML = `
+                <span class="char-card-left">
+                    <span class="char-swatch" style="background:${entry.color};"></span>
+                    <span class="char-meta">
+                        <span class="char-name">${entry.name}</span>
+                        <span class="char-role">${entry.role}</span>
+                    </span>
+                </span>
+                <span class="toggle-pill">${enabled ? 'ON' : 'OFF'}</span>
+            `;
+            btn.addEventListener('click', () => {
+                sounds.playClickSound();
+                setCharacterEnabled(entry.type, !isCharacterEnabled(entry.type));
+            });
+        }
         grid.appendChild(btn);
     });
 }
@@ -1210,9 +1281,10 @@ function applyBulkCharacterToggle(enabled) {
     game.showNotification(nextEnabled ? 'Semua karakter diaktifkan.' : 'Semua karakter dimatikan.');
 }
 
-function openCharactersModal() {
+function openCharactersModal(tab = 'spawn') {
     const modal = document.getElementById('characters-modal');
     if (!modal) return;
+    activeCharactersTab = tab === 'player' ? 'player' : 'spawn';
     modal.style.display = 'flex';
     renderCharacterToggleUI();
 }
@@ -1220,11 +1292,33 @@ function openCharactersModal() {
 function closeCharactersModal() {
     const modal = document.getElementById('characters-modal');
     if (modal) modal.style.display = 'none';
+    if (document.body.classList.contains('in-game') && !isGameplayModalOpen() && !player.isTouch) {
+        player.controls.lock?.();
+    }
 }
 
+document.getElementById('overlay-skin-btn')?.addEventListener('click', () => {
+    sounds.playClickSound();
+    openCharactersModal('player');
+});
 document.getElementById('overlay-characters-btn')?.addEventListener('click', () => {
     sounds.playClickSound();
-    openCharactersModal();
+    openCharactersModal('spawn');
+});
+document.getElementById('inventory-skin-btn')?.addEventListener('click', () => {
+    sounds.playClickSound();
+    closeAllGameplayModals(false);
+    openCharactersModal('player');
+});
+document.getElementById('char-tab-player')?.addEventListener('click', () => {
+    sounds.playClickSound();
+    activeCharactersTab = 'player';
+    renderCharacterToggleUI();
+});
+document.getElementById('char-tab-spawn')?.addEventListener('click', () => {
+    sounds.playClickSound();
+    activeCharactersTab = 'spawn';
+    renderCharacterToggleUI();
 });
 document.getElementById('close-characters-btn')?.addEventListener('click', closeCharactersModal);
 document.getElementById('characters-modal')?.addEventListener('click', (e) => {
@@ -2772,8 +2866,55 @@ player.onFlightChange = (flying) => {
     if (mobileDescendBtn) mobileDescendBtn.style.display = flying ? 'flex' : 'none';
 };
 
+const povOrbitBar = document.getElementById('pov-orbit-bar');
+const orbitLeftBtn = document.getElementById('orbit-left-btn');
+const orbitFlipBtn = document.getElementById('orbit-flip-btn');
+const orbitRightBtn = document.getElementById('orbit-right-btn');
+
 player.onCameraModeChange = (mode) => {
-    if (mobilePovBtn) mobilePovBtn.classList.toggle('is-active', mode === 'third');
+    const inThird = isThirdPersonCamera(mode);
+    if (mobilePovBtn) {
+        mobilePovBtn.classList.toggle('is-active', inThird);
+        const labelSpan = mobilePovBtn.querySelector('span:last-child');
+        if (labelSpan) {
+            labelSpan.textContent = mode === 'third_front' ? 'POV 3D' : (mode === 'third_back' ? 'POV 3B' : 'POV');
+        }
+    }
+    if (povOrbitBar) povOrbitBar.style.display = inThird ? 'inline-flex' : 'none';
+    if (orbitFlipBtn) {
+        orbitFlipBtn.textContent = mode === 'third_front' ? 'Belakang' : 'Depan';
+    }
+};
+
+function bindOrbitHold(btn, dir) {
+    if (!btn) return;
+    const start = (e) => {
+        e.preventDefault();
+        player.setOrbitHold(dir);
+    };
+    const stop = () => player.setOrbitHold(0);
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('mouseup', stop);
+    btn.addEventListener('mouseleave', stop);
+    btn.addEventListener('touchend', stop);
+    btn.addEventListener('touchcancel', stop);
+}
+bindOrbitHold(orbitLeftBtn, -1);
+bindOrbitHold(orbitRightBtn, 1);
+orbitFlipBtn?.addEventListener('click', () => {
+    sounds.playClickSound();
+    player.flipOrbitFrontBack();
+});
+
+gameRenderer.onBeforeRender = () => player.applyRenderCamera();
+gameRenderer.onAfterRender = () => player.restoreAimCamera();
+
+player.onSkinChange = (skinType) => {
+    try {
+        localStorage.setItem(PLAYER_SKIN_KEY, skinType);
+    } catch {}
+    syncPlayerSkinLabels();
 };
 
 mobilePovBtn?.addEventListener('click', () => player.toggleCameraMode());
@@ -2858,6 +2999,26 @@ const LAND_MOB_CLASSES = {
     pikachu: Pikachu,
     megatron: Megatron
 };
+
+const ALL_CHARACTER_CLASSES = {
+    ...LAND_MOB_CLASSES,
+    seaeater: SeaEater,
+    infectedocean: InfectedOcean,
+    bloop: Bloop,
+    infectedsky: InfectedSky,
+    redsun: RedSun,
+    lunarmoon: LunarMoon,
+    enderdragon: EnderDragon
+};
+
+{
+    let savedSkin = 'steve';
+    try {
+        savedSkin = normalizePlayerSkin(localStorage.getItem(PLAYER_SKIN_KEY));
+    } catch {}
+    player.setCharacterSkin(savedSkin, ALL_CHARACTER_CLASSES[savedSkin], true);
+    syncPlayerSkinLabels();
+}
 
 const NEAR_SPAWN_FRIENDLIES = new Set([
     'jj', 'mikey', 'bananakid', 'carrie', 'buu', 'cookie', 'penduduk', 'steve', 'alex', 'optimus', 'pikachu'

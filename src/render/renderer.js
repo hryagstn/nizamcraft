@@ -7,6 +7,8 @@ export class GameRenderer {
         this.camera = null;
         this.renderer = null;
         this.lights = {};
+        this.onBeforeRender = null;
+        this.onAfterRender = null;
         
         this.init();
     }
@@ -105,6 +107,11 @@ export class GameRenderer {
     }
 
     render() {
-        this.renderer.render(this.scene, this.camera);
+        this.onBeforeRender?.();
+        try {
+            this.renderer.render(this.scene, this.camera);
+        } finally {
+            this.onAfterRender?.();
+        }
     }
 }

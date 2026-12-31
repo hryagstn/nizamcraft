@@ -15,6 +15,9 @@ import {
     isBreakableBlock,
     stepFlightDoubleTap,
     cycleCameraMode,
+    isThirdPersonCamera,
+    normalizePlayerSkin,
+    computeOrbitCameraOffset,
     getDimensionAutoSpawnTypes,
     checkGridAABB,
     rollUndergroundBlock,
@@ -2309,8 +2312,9 @@ test('Bedrock, Bedrock Generator, Lapis Lazuli blocks, 3rd-person POV, and Flyin
     assert.deepEqual(tap2, { nextFlying: true, nextLastTapMs: 0, toggled: true });
     const tapSlow = stepFlightDoubleTap(1000, 1500, true);
     assert.deepEqual(tapSlow, { nextFlying: true, nextLastTapMs: 1500, toggled: false });
-    assert.equal(cycleCameraMode('first'), 'third');
-    assert.equal(cycleCameraMode('third'), 'first');
+    assert.equal(cycleCameraMode('first'), 'third_back');
+    assert.equal(cycleCameraMode('third_back'), 'third_front');
+    assert.equal(cycleCameraMode('third_front'), 'first');
 
     const { ITEM_CATALOG } = await import('../src/utils/icons.js');
     const { textures } = await import('../src/utils/textures.js');
@@ -2397,9 +2401,17 @@ test('Bedrock, Bedrock Generator, Lapis Lazuli blocks, 3rd-person POV, and Flyin
     assert.equal(mockPlayer.isFlying, true);
     assert.equal(mockPlayer.velocity.y, 0);
     mockPlayer.toggleCameraMode();
-    assert.equal(mockPlayer.cameraMode, 'third');
+    assert.equal(mockPlayer.cameraMode, 'third_back');
     assert.equal(mockPlayer.handContainer.visible, false);
     assert.equal(mockPlayer.avatarGroup.visible, true);
+    mockPlayer.toggleCameraMode();
+    assert.equal(mockPlayer.cameraMode, 'third_front');
+    assert.equal(mockPlayer.handContainer.visible, false);
+    assert.equal(mockPlayer.avatarGroup.visible, true);
+    mockPlayer.toggleCameraMode();
+    assert.equal(mockPlayer.cameraMode, 'first');
+    assert.equal(mockPlayer.handContainer.visible, true);
+    assert.equal(mockPlayer.avatarGroup.visible, false);
     const eye = mockPlayer.getEyePosition();
     assert.equal(eye.x, 2);
     assert.equal(eye.y, 11.6);
@@ -2501,4 +2513,85 @@ test('Chicken, Pig, and Cow manual spawn eggs register uniquely and instantiate 
     assert.deepEqual(getDimensionAutoSpawnTypes('nether'), ['blaze']);
     assert.deepEqual(getDimensionAutoSpawnTypes('end'), ['enderdragon']);
     assert.deepEqual(getDimensionAutoSpawnTypes('overworld'), []);
+});
+
+test('360 orbit camera restores aim quaternion and player can switch skins to existing characters', async () => {
+    assert.equal(isThirdPersonCamera('first'), false);
+    assert.equal(isThirdPersonCamera('third_back'), true);
+    assert.equal(isThirdPersonCamera('third_front'), true);
+    assert.equal(normalizePlayerSkin('pikachu'), 'pikachu');
+    assert.equal(normalizePlayerSkin('megatron'), 'megatron');
+    assert.equal(normalizePlayerSkin('nonexistent_skin'), 'steve');
+
+    // Orbit offset math across 4 cardinal angles around aimYaw = 0 (looking -Z)
+    const back = computeOrbitCameraOffset(0, 0, 0, 0, 4);
+    const front = computeOrbitCameraOffset(0, 0, Math.PI, 0, 4);
+    const left = computeOrbitCameraOffset(0, 0, Math.PI / 2, 0, 4);
+    const right = computeOrbitCameraOffset(0, 0, -Math.PI / 2, 0, 4);
+    assert.ok(back.z < -3.9, `Expected back offset along -Z when aimYaw=0, got ${back.z}`);
+    assert.ok(front.z > 3.9, `Expected front offset along +Z, got ${front.z}`);
+    assert.ok(left.x < -3.9, `Expected quarter-turn offset along -X, got ${left.x}`);
+    assert.ok(right.x > 3.9, `Expected negative quarter-turn offset along +X, got ${right.x}`);
+
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Player } = await import('../src/player/player.js');
+    const { Steve, Pikachu, Megatron, Chicken, EnderDragon } = await import('../src/entities/mob.js');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
+    camera.position.set(0, 8.6, 0);
+    camera.quaternion.setFromEuler(new THREE.Euler(0.1, 0.4, 0, 'YXZ'));
+
+    const mockPlayer = Object.create(Player.prototype);
+    mockPlayer.world = world;
+    mockPlayer.camera = camera;
+    mockPlayer.position = new THREE.Vector3(0, 7, 0);
+    mockPlayer.eyeHeight = 1.6;
+    mockPlayer.cameraMode = 'third_front';
+    mockPlayer.orbitYaw = Math.PI;
+    mockPlayer.orbitPitch = 0.2;
+    mockPlayer.thirdPersonDistance = 4.0;
+    mockPlayer.handContainer = { visible: false };
+    mockPlayer.handMesh = { material: { color: new THREE.Color(0xe0a96d) } };
+    mockPlayer.avatarGroup = new THREE.Group();
+    mockPlayer._avatarInstance = null;
+    mockPlayer._avatarVisualHeight = 1.8;
+    mockPlayer._savedCamPos = new THREE.Vector3();
+    mockPlayer._savedCamQuat = new THREE.Quaternion();
+    mockPlayer._focusPos = new THREE.Vector3();
+    mockPlayer._orbitDir = new THREE.Vector3();
+    mockPlayer._lookDir = new THREE.Vector3();
+    mockPlayer._renderCamApplied = false;
+    mockPlayer.showNotification = () => {};
+
+    // Render camera rotates to front, then restoreAimCamera restores exact aim pos & quaternion
+    const origPos = camera.position.clone();
+    const origQuat = camera.quaternion.clone();
+    mockPlayer.rotateOrbit(Math.PI / 4, 0.1);
+    mockPlayer.applyRenderCamera();
+    assert.ok(camera.position.distanceTo(origPos) > 1.0, 'Expected render camera to orbit away from eyes');
+    mockPlayer.restoreAimCamera();
+    assert.ok(camera.position.distanceTo(origPos) < 1e-5, 'Expected exact eye position restored');
+    assert.ok(Math.abs(camera.quaternion.dot(origQuat)) > 0.99999, 'Expected exact aim quaternion restored');
+
+    // Switch playable skin across biped, quadruped, giant mech, animal, and boss dragon
+    for (const [id, Cls] of [
+        ['steve', Steve],
+        ['pikachu', Pikachu],
+        ['megatron', Megatron],
+        ['chicken', Chicken],
+        ['enderdragon', EnderDragon]
+    ]) {
+        mockPlayer.setCharacterSkin(id, Cls, true);
+        assert.equal(mockPlayer.characterSkin, id);
+        assert.ok(mockPlayer._avatarInstance, `Expected 3D avatar instance for ${id}`);
+        assert.ok(mockPlayer._avatarInstance.mesh.position.y >= -0.05, `Expected ${id} avatar grounded`);
+        const box = new THREE.Box3().setFromObject(mockPlayer._avatarInstance.mesh);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        assert.ok(size.y <= 3.25, `Expected ${id} avatar auto-scaled to fit viewport (height=${size.y})`);
+    }
+    mockPlayer._avatarInstance?.cleanupMesh?.();
 });

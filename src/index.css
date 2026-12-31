@@ -3093,6 +3093,15 @@ body.is-mobile #guide-panel {
     pointer-events: none;
 }
 
+#pov-orbit-bar.is-free-orbit {
+    border-color: var(--mc-yellow);
+    box-shadow: 0 0 0 2px #111111, inset 1px 1px 0 rgba(255, 255, 85, 0.35);
+}
+
+#pov-orbit-bar.is-free-orbit .orbit-desktop-hint {
+    color: var(--mc-yellow);
+}
+
 body:not(.is-mobile) #pov-orbit-bar .orbit-btn {
     display: none;
 }

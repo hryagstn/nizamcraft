@@ -2582,6 +2582,8 @@ test('360 orbit camera restores aim quaternion and player can switch skins to ex
     assert.ok(Math.abs(camera.quaternion.dot(origQuat)) > 0.99999, 'Expected exact aim quaternion restored');
 
     // Switch playable skin across biped, quadruped, giant mech, animal, and boss dragon
+    // Offset avatarGroup far from origin & rotate it to guard against world-space Box3 underground bug
+    mockPlayer.position.set(12, 15, -8);
     for (const [id, Cls] of [
         ['steve', Steve],
         ['pikachu', Pikachu],
@@ -2589,16 +2591,35 @@ test('360 orbit camera restores aim quaternion and player can switch skins to ex
         ['chicken', Chicken],
         ['enderdragon', EnderDragon]
     ]) {
+        mockPlayer.avatarGroup.position.set(12, 15, -8);
+        mockPlayer.avatarGroup.rotation.y = 1.2;
         mockPlayer.setCharacterSkin(id, Cls, true);
         assert.equal(mockPlayer.characterSkin, id);
         assert.ok(mockPlayer._avatarInstance, `Expected 3D avatar instance for ${id}`);
-        assert.ok(mockPlayer._avatarInstance.mesh.position.y >= -0.05, `Expected ${id} avatar grounded`);
-        const box = new THREE.Box3().setFromObject(mockPlayer._avatarInstance.mesh);
+        mockPlayer.avatarGroup.updateMatrixWorld(true);
+        const worldBox = new THREE.Box3().setFromObject(mockPlayer.avatarGroup);
+        const worldCenter = new THREE.Vector3();
+        worldBox.getCenter(worldCenter);
         const size = new THREE.Vector3();
-        box.getSize(size);
+        worldBox.getSize(size);
+        assert.ok(worldBox.min.y >= 14.9 && worldBox.min.y <= 15.2, `Expected ${id} world min.y grounded near 15.0 (got ${worldBox.min.y})`);
+        assert.ok(Math.abs(worldCenter.x - 12) < 0.2 && Math.abs(worldCenter.z - (-8)) < 0.2, `Expected ${id} centered at (12, -8), got (${worldCenter.x}, ${worldCenter.z})`);
         assert.ok(size.y <= 3.25, `Expected ${id} avatar auto-scaled to fit viewport (height=${size.y})`);
     }
     mockPlayer._avatarInstance?.cleanupMesh?.();
+
+    // Free-orbit toggle state transitions & cleanup when returning to first-person
+    mockPlayer.isOrbiting = false;
+    mockPlayer.isFreeOrbit = false;
+    mockPlayer.cameraMode = 'first';
+    assert.equal(mockPlayer.isOrbitActive(), false);
+    mockPlayer.toggleFreeOrbit();
+    assert.equal(mockPlayer.cameraMode, 'third_back');
+    assert.equal(mockPlayer.isFreeOrbit, true);
+    assert.equal(mockPlayer.isOrbitActive(), true);
+    mockPlayer.setCameraMode('first', true);
+    assert.equal(mockPlayer.isFreeOrbit, false);
+    assert.equal(mockPlayer.isOrbitActive(), false);
 });
 
 test('smooth camera damping, sprint double-tap, hunger/regen, icon half states, and reserved desktop keys', async () => {

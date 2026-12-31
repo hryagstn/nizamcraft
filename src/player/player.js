@@ -113,7 +113,11 @@ export class Player {
         this._orbitZoomOffset = 0;
         this._lastDt = 1 / 60;
         this.isOrbiting = false;
+        this.isFreeOrbit = false;
+        this._orbitKeyDownMs = 0;
+        this._orbitArrowKeys = { left: false, right: false, up: false, down: false };
         this._orbitHoldDir = 0;
+        this.onOrbitModeChange = null;
         this._savedCamPos = new THREE.Vector3();
         this._savedCamQuat = new THREE.Quaternion();
         this._lockedAimQuat = new THREE.Quaternion();
@@ -303,10 +307,32 @@ export class Player {
         this.setFlying(!this.isFlying);
     }
 
+    isOrbitActive() {
+        return isThirdPersonCamera(this.cameraMode) && (this.isOrbiting || this.isFreeOrbit);
+    }
+
+    toggleFreeOrbit(forceState) {
+        if (forceState === undefined && !isThirdPersonCamera(this.cameraMode)) {
+            this.setCameraMode('third_back', true);
+        }
+        const next = forceState !== undefined ? Boolean(forceState) : !this.isFreeOrbit;
+        if (next && !isThirdPersonCamera(this.cameraMode)) {
+            this.setCameraMode('third_back', true);
+        }
+        this.isFreeOrbit = next;
+        this.onOrbitModeChange?.(this.isFreeOrbit);
+        this.showNotification(
+            this.isFreeOrbit
+                ? 'Putar Bebas 360° AKTIF (Gerak Mouse / Scroll Zoom · Tekan C untuk keluar)'
+                : 'Putar Bebas dimatikan.'
+        );
+    }
+
     setCameraMode(mode, silent = false) {
         const next = mode === 'third'
             ? 'third_back'
             : (mode === 'third_back' || mode === 'third_front' ? mode : 'first');
+        const wasThird = isThirdPersonCamera(this.cameraMode);
         this.cameraMode = next;
         if (next === 'third_back') {
             this.orbitYaw = 0;
@@ -316,10 +342,24 @@ export class Player {
             this.orbitPitch = 0.16;
         } else {
             this.isOrbiting = false;
+            this.isFreeOrbit = false;
             this._orbitHoldDir = 0;
+            if (this._orbitArrowKeys) {
+                this._orbitArrowKeys.left = false;
+                this._orbitArrowKeys.right = false;
+                this._orbitArrowKeys.up = false;
+                this._orbitArrowKeys.down = false;
+            }
+            this.onOrbitModeChange?.(false);
         }
         const inThird = isThirdPersonCamera(next);
-        if (typeof this._smoothCamDist !== 'number') {
+        if (typeof this._smoothCamDist === 'number') {
+            if (inThird && !wasThird) {
+                this._smoothCamDist = Math.max(this._smoothCamDist, 0.9);
+            }
+            if (this.avatarGroup && inThird) this.avatarGroup.visible = true;
+            if (this.handContainer && inThird) this.handContainer.visible = false;
+        } else {
             if (this.handContainer) this.handContainer.visible = !inThird;
             if (this.avatarGroup) this.avatarGroup.visible = inThird;
         }
@@ -328,8 +368,8 @@ export class Player {
             const msg = next === 'first'
                 ? 'Kamera: Orang Pertama (POV 1)'
                 : (next === 'third_front'
-                    ? 'Kamera: Orang Ketiga Depan (V/F5 · Tahan C/Alt + Mouse)'
-                    : 'Kamera: Orang Ketiga Belakang (V/F5 · Tahan C/Alt + Mouse)');
+                    ? 'Kamera: Orang Ketiga Depan (◄►▲▼ Putar · C Putar Bebas)'
+                    : 'Kamera: Orang Ketiga Belakang (◄►▲▼ Putar · C Putar Bebas)');
             this.showNotification(msg);
         }
     }
@@ -438,21 +478,33 @@ export class Player {
                     showNotification() {},
                     onMobDefeated() {}
                 };
-                const inst = new MobClass(0, 0, 0, this.avatarGroup, this.world, mockGame);
+                // Measure inside an isolated origin group so avatarGroup's world Y/rotation never corrupts Box3 grounding
+                const measureRoot = new THREE.Group();
+                const inst = new MobClass(0, 0, 0, measureRoot, this.world, mockGame);
                 inst.mesh.position.set(0, 0, 0);
                 inst.mesh.rotation.set(0, 0, 0);
-                inst.mesh.updateMatrixWorld?.(true);
+                inst.mesh.scale.set(1, 1, 1);
+                measureRoot.updateMatrixWorld?.(true);
 
                 const box = new THREE.Box3().setFromObject(inst.mesh);
                 const size = new THREE.Vector3();
+                const center = new THREE.Vector3();
                 box.getSize(size);
+                box.getCenter(center);
                 const maxH = 3.1;
                 const maxW = 3.4;
                 const horizMax = Math.max(size.x, size.z, 0.01);
                 const vertMax = Math.max(size.y, 0.01);
                 const scale = Math.min(vertMax > maxH ? maxH / vertMax : 1, horizMax > maxW ? maxW / horizMax : 1, 1);
                 inst.mesh.scale.multiplyScalar(scale);
-                inst.mesh.position.y = Number.isFinite(box.min.y) ? -box.min.y * scale : 0;
+                inst.mesh.position.set(
+                    Number.isFinite(center.x) ? -center.x * scale : 0,
+                    Number.isFinite(box.min.y) ? -box.min.y * scale : 0,
+                    Number.isFinite(center.z) ? -center.z * scale : 0
+                );
+                measureRoot.remove(inst.mesh);
+                this.avatarGroup.add(inst.mesh);
+                inst.scene = this.avatarGroup;
 
                 this._avatarVisualHeight = Math.max(0.8, vertMax * scale);
                 this.thirdPersonDistance = Math.max(3.6, Math.min(5.6, this._avatarVisualHeight * 1.48));
@@ -462,7 +514,15 @@ export class Player {
                 this._avatarVisualHeight = 1.8;
                 this.thirdPersonDistance = 3.6;
             }
-            this.avatarGroup.visible = isThirdPersonCamera(this.cameraMode);
+            if (this.position) {
+                this.avatarGroup.position.copy(this.position);
+            }
+            const inThird = isThirdPersonCamera(this.cameraMode);
+            this.avatarGroup.visible = inThird;
+            if (inThird && typeof this._smoothCamDist === 'number') {
+                this._smoothCamDist = Math.max(this._smoothCamDist, 1.0);
+                if (this.handContainer) this.handContainer.visible = false;
+            }
         }
 
         this.characterSkin = skinType;
@@ -480,7 +540,32 @@ export class Player {
 
     setupInput() {
         const onKeyDown = (event) => {
-            if (!this.controls.isLocked || isAnyOverlayOpen()) return;
+            if (isAnyOverlayOpen()) return;
+
+            if (isThirdPersonCamera(this.cameraMode) && document.body.classList.contains('in-game')) {
+                if (event.code === 'ArrowLeft') {
+                    event.preventDefault();
+                    this._orbitArrowKeys.left = true;
+                    return;
+                }
+                if (event.code === 'ArrowRight') {
+                    event.preventDefault();
+                    this._orbitArrowKeys.right = true;
+                    return;
+                }
+                if (event.code === 'ArrowUp') {
+                    event.preventDefault();
+                    this._orbitArrowKeys.up = true;
+                    return;
+                }
+                if (event.code === 'ArrowDown') {
+                    event.preventDefault();
+                    this._orbitArrowKeys.down = true;
+                    return;
+                }
+            }
+
+            if (!this.controls.isLocked) return;
 
             switch (event.code) {
                 case 'KeyW':
@@ -525,6 +610,13 @@ export class Player {
                     this.keys.ctrl = true;
                     break;
                 case 'KeyC':
+                    if (!event.repeat && isThirdPersonCamera(this.cameraMode)) {
+                        event.preventDefault();
+                        this._orbitKeyDownMs = performance.now();
+                        this.isOrbiting = true;
+                        this._lockedAimQuat.copy(this.camera.quaternion);
+                    }
+                    break;
                 case 'AltLeft':
                 case 'AltRight':
                     if (isThirdPersonCamera(this.cameraMode)) {
@@ -541,21 +633,34 @@ export class Player {
         const onKeyUp = (event) => {
             switch (event.code) {
                 case 'KeyW':
-                case 'ArrowUp':
                     this.keys.forward = false;
                     this.isSprinting = false;
                     break;
+                case 'ArrowUp':
+                    this.keys.forward = false;
+                    this._orbitArrowKeys.up = false;
+                    this.isSprinting = false;
+                    break;
                 case 'KeyS':
-                case 'ArrowDown':
                     this.keys.backward = false;
                     break;
+                case 'ArrowDown':
+                    this.keys.backward = false;
+                    this._orbitArrowKeys.down = false;
+                    break;
                 case 'KeyA':
-                case 'ArrowLeft':
                     this.keys.left = false;
                     break;
+                case 'ArrowLeft':
+                    this.keys.left = false;
+                    this._orbitArrowKeys.left = false;
+                    break;
                 case 'KeyD':
+                    this.keys.right = false;
+                    break;
                 case 'ArrowRight':
                     this.keys.right = false;
+                    this._orbitArrowKeys.right = false;
                     break;
                 case 'Space':
                     this.keys.jump = false;
@@ -569,6 +674,12 @@ export class Player {
                     this.keys.ctrl = false;
                     break;
                 case 'KeyC':
+                    this.isOrbiting = false;
+                    if (this._orbitKeyDownMs > 0 && (performance.now() - this._orbitKeyDownMs) < 240 && isThirdPersonCamera(this.cameraMode)) {
+                        this.toggleFreeOrbit();
+                    }
+                    this._orbitKeyDownMs = 0;
+                    break;
                 case 'AltLeft':
                 case 'AltRight':
                     this.isOrbiting = false;
@@ -580,7 +691,12 @@ export class Player {
         window.addEventListener('keyup', onKeyUp);
         window.addEventListener('blur', () => {
             this.isOrbiting = false;
+            this._orbitKeyDownMs = 0;
             this._orbitHoldDir = 0;
+            this._orbitArrowKeys.left = false;
+            this._orbitArrowKeys.right = false;
+            this._orbitArrowKeys.up = false;
+            this._orbitArrowKeys.down = false;
             this.keys.ctrl = false;
             this.isSprinting = false;
             this.isSneaking = false;
@@ -597,9 +713,9 @@ export class Player {
                 this.isOrbiting = false;
             }
         });
-        // Capture phase intercepts mousemove before PointerLockControls rotates the aim camera
-        document.addEventListener('mousemove', (e) => {
-            if (this.isOrbiting && this.controls.isLocked && isThirdPersonCamera(this.cameraMode) && !isAnyOverlayOpen()) {
+        // Window capture phase intercepts mousemove before Three.js PointerLockControls on document
+        window.addEventListener('mousemove', (e) => {
+            if (this.isOrbitActive() && this.controls.isLocked && !isAnyOverlayOpen()) {
                 e.stopImmediatePropagation();
                 this.rotateOrbit(-(e.movementX || 0) * 0.0065, (e.movementY || 0) * 0.0055);
             }
@@ -618,6 +734,41 @@ export class Player {
             if (isSolidBlock(b)) return true;
         }
         return false;
+    }
+
+    updateCameraVisuals(dt, horizSpeed = 0) {
+        if (isThirdPersonCamera(this.cameraMode)) {
+            if (this._orbitHoldDir !== 0) {
+                this.rotateOrbit(this._orbitHoldDir * 2.4 * dt, 0);
+            }
+            const arrowYaw = (this._orbitArrowKeys?.left ? 1 : 0) - (this._orbitArrowKeys?.right ? 1 : 0);
+            const arrowPitch = (this._orbitArrowKeys?.up ? 1 : 0) - (this._orbitArrowKeys?.down ? 1 : 0);
+            if (arrowYaw !== 0 || arrowPitch !== 0) {
+                this.rotateOrbit(arrowYaw * 2.6 * dt, arrowPitch * 1.45 * dt);
+            }
+        }
+
+        const targetCamDist = isThirdPersonCamera(this.cameraMode)
+            ? Math.max(2.0, Math.min(7.5, this.thirdPersonDistance + (this._orbitZoomOffset || 0)))
+            : 0;
+        this._smoothCamDist = dampScalar(this._smoothCamDist ?? targetCamDist, targetCamDist, 13, dt);
+        this._smoothOrbitYaw = stepSmoothAngle(this._smoothOrbitYaw ?? this.orbitYaw, this.orbitYaw, 14, dt);
+        this._smoothOrbitPitch = dampScalar(this._smoothOrbitPitch ?? this.orbitPitch, this.orbitPitch, 14, dt);
+
+        const showAvatar = this._smoothCamDist > 0.35;
+        if (this.avatarGroup) this.avatarGroup.visible = showAvatar;
+        if (this.handContainer) this.handContainer.visible = !showAvatar;
+
+        this.camera.getWorldDirection(this._lookDir);
+        if (this.avatarGroup) {
+            this.avatarGroup.position.copy(this.position);
+            const lookYaw = Math.atan2(this._lookDir.x, this._lookDir.z);
+            const targetAvatarYaw = (showAvatar && horizSpeed > 0.45 && Math.abs(this.orbitYaw) > 0.4)
+                ? Math.atan2(this.velocity.x, this.velocity.z)
+                : lookYaw;
+            this._smoothAvatarYaw = stepSmoothAngle(this._smoothAvatarYaw ?? targetAvatarYaw, targetAvatarYaw, 12, dt);
+            this.avatarGroup.rotation.y = this._smoothAvatarYaw;
+        }
     }
 
     update(dt) {
@@ -657,7 +808,10 @@ export class Player {
             return;
         }
 
-        if (!this.controls.isLocked && !this.isTouch) return;
+        if (!this.controls.isLocked && !this.isTouch) {
+            this.updateCameraVisuals(dt, 0);
+            return;
+        }
 
         // 1. Detect if player is in water or lava
         let inWater = false;
@@ -849,10 +1003,6 @@ export class Player {
             this.showNotification('Kamu terjatuh ke Void dan kembali ke titik awal.');
         }
 
-        if (this._orbitHoldDir !== 0 && isThirdPersonCamera(this.cameraMode)) {
-            this.rotateOrbit(this._orbitHoldDir * 2.4 * dt, 0);
-        }
-
         const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
         const hungerTick = stepHungerAndRegen({
             health: this.health,
@@ -877,16 +1027,7 @@ export class Player {
             this.camera.updateProjectionMatrix();
         }
 
-        const targetCamDist = isThirdPersonCamera(this.cameraMode)
-            ? Math.max(2.0, Math.min(7.5, this.thirdPersonDistance + this._orbitZoomOffset))
-            : 0;
-        this._smoothCamDist = dampScalar(this._smoothCamDist, targetCamDist, 13, dt);
-        this._smoothOrbitYaw = stepSmoothAngle(this._smoothOrbitYaw, this.orbitYaw, 14, dt);
-        this._smoothOrbitPitch = dampScalar(this._smoothOrbitPitch, this.orbitPitch, 14, dt);
-
-        const showAvatar = this._smoothCamDist > 0.35;
-        if (this.avatarGroup) this.avatarGroup.visible = showAvatar;
-        if (this.handContainer) this.handContainer.visible = !showAvatar;
+        this.updateCameraVisuals(dt, horizSpeed);
 
         const bobActive = this.isGrounded && !this.isFlying && horizSpeed > 0.35;
         if (bobActive) {
@@ -895,17 +1036,9 @@ export class Player {
         this._bobAmount = dampScalar(this._bobAmount, bobActive ? 1 : 0, 10, dt);
         const camBobY = this._smoothCamDist <= 0.1 ? Math.abs(Math.sin(this._bobPhase)) * 0.045 * this._bobAmount : 0;
 
-        this.camera.getWorldDirection(this._lookDir);
         this.camera.position.set(this.position.x, this.position.y + this._smoothEyeHeight + camBobY, this.position.z);
 
         if (this.avatarGroup) {
-            this.avatarGroup.position.copy(this.position);
-            const lookYaw = Math.atan2(this._lookDir.x, this._lookDir.z);
-            const targetAvatarYaw = (showAvatar && horizSpeed > 0.45 && Math.abs(this.orbitYaw) > 0.4)
-                ? Math.atan2(this.velocity.x, this.velocity.z)
-                : lookYaw;
-            this._smoothAvatarYaw = stepSmoothAngle(this._smoothAvatarYaw, targetAvatarYaw, 12, dt);
-            this.avatarGroup.rotation.y = this._smoothAvatarYaw;
             if (horizSpeed > 0.2) {
                 this.avatarWalkPhase += dt * (this.isFlying ? 4.5 : (this.isSprinting ? 11.2 : 8.5));
             }

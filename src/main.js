@@ -1226,6 +1226,8 @@ function renderCharacterToggleUI() {
                     if (player.cameraMode === 'first') {
                         player.setCameraMode('third_front', true);
                     }
+                    player.updateCameraVisuals?.(0.016, 0);
+                    gameRenderer.render();
                     const modal = document.getElementById('characters-modal');
                     if (modal) modal.style.display = 'none';
                     syncPlayerSkinLabels();
@@ -2882,6 +2884,13 @@ window.addEventListener('keydown', (e) => {
     }
 
     if (isGameplayModalOpen()) return;
+
+    if (e.key === 'F5' || e.key === 'v' || e.key === 'V') {
+        e.preventDefault();
+        player.toggleCameraMode();
+        return;
+    }
+
     if (!player.controls.isLocked && !player.isTouch) return;
 
     if (e.key === 'h' || e.key === 'H') {
@@ -2928,12 +2937,6 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
-    if (e.key === 'F5' || e.key === 'v' || e.key === 'V') {
-        e.preventDefault();
-        player.toggleCameraMode();
-        return;
-    }
-
     if (DIRECT_BLOCK_KEY_MAP[e.key]) {
         if (!isSurvivalRulesMode()) {
             pickBlockIntoLoadout(DIRECT_BLOCK_KEY_MAP[e.key]);
@@ -2951,7 +2954,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('wheel', (e) => {
     if (player.controls.isLocked && !isGameplayModalOpen()) {
-        if (player.isOrbiting && isThirdPersonCamera(player.cameraMode)) {
+        if (player.isOrbitActive()) {
             player.adjustOrbitZoom(e.deltaY > 0 ? 0.45 : -0.45);
             return;
         }
@@ -2991,6 +2994,16 @@ player.onCameraModeChange = (mode) => {
     if (povOrbitBar) povOrbitBar.style.display = inThird ? 'inline-flex' : 'none';
     if (orbitFlipBtn) {
         orbitFlipBtn.textContent = mode === 'third_front' ? 'Belakang' : 'Depan';
+    }
+};
+
+const orbitDesktopHint = povOrbitBar?.querySelector('.orbit-desktop-hint');
+player.onOrbitModeChange = (freeOrbit) => {
+    if (povOrbitBar) povOrbitBar.classList.toggle('is-free-orbit', freeOrbit);
+    if (orbitDesktopHint) {
+        orbitDesktopHint.textContent = freeOrbit
+            ? 'PUTAR BEBAS AKTIF (Gerak Mouse / Scroll Zoom · Tekan C untuk keluar)'
+            : '◄►▲▼ Putar · Tekan C Putar Bebas · Scroll Zoom · V/F5 POV';
     }
 };
 

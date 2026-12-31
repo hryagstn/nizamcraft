@@ -16,6 +16,7 @@ import { PrimedTNT } from './entities/tnt.js';
 import { FallingBlock } from './entities/fallingBlock.js';
 import { sounds } from './utils/audio.js';
 import { svgIcon, getItemName, getItemVisualHTML } from './utils/icons.js';
+import { getOpenWorldBiome, BIOME_LABELS } from './utils/openWorld.js';
 import {
     normalizeBlockType,
     parseBlockState,
@@ -37,6 +38,8 @@ import {
     isRedstoneWireActive,
     isMechanismPowered,
     isPoweredRailActive,
+    REDSTONE_MAX_HOPS,
+    POWERED_RAIL_MAX_HOPS,
     computeLaserFacing,
     computeLaserBeam,
     isEntityInLaserBeam,
@@ -211,6 +214,7 @@ const GAME_MODE_STORAGE_KEY = 'nizamcraft-mode';
 function loadSavedGameMode() {
     try {
         const saved = localStorage.getItem(GAME_MODE_STORAGE_KEY);
+        if (saved === GAME_MODES.OPENWORLD) return GAME_MODES.OPENWORLD;
         if (saved === GAME_MODES.SURVIVAL) return GAME_MODES.SURVIVAL;
         if (saved === GAME_MODES.SKYBLOCK) return GAME_MODES.SKYBLOCK;
         return GAME_MODES.FREEPLAY;
@@ -225,6 +229,11 @@ let currentDimension = 'overworld';
 let overworldReturnPos = null;
 let portalChargeTimer = 0;
 let portalCooldown = 0;
+let _lastOpenWorldHudKey = '';
+
+function isOpenWorldMode() {
+    return gameMode === GAME_MODES.OPENWORLD;
+}
 
 function isOneBlockMode() {
     return gameMode === GAME_MODES.SURVIVAL;
@@ -595,17 +604,27 @@ function updateOneBlockBadgeUI() {
     if (!badge || !text) return;
     if (isOneBlockMode()) {
         const phase = getOneBlockPhase(oneBlockMined);
-        badge.classList.remove('skyblock-mode');
+        badge.classList.remove('skyblock-mode', 'openworld-mode');
         badge.style.display = 'inline-flex';
         text.textContent = phase.nextThreshold !== null
             ? `1 Blok · ${phase.name} (${oneBlockMined}/${phase.nextThreshold})`
             : `1 Blok · ${phase.name} (${oneBlockMined})`;
     } else if (isSkyblockMode()) {
+        badge.classList.remove('openworld-mode');
         badge.classList.add('skyblock-mode');
         badge.style.display = 'inline-flex';
         text.textContent = 'SkyBlock · Pulau Melayang';
-    } else {
+    } else if (isOpenWorldMode() && world.isInfinite) {
+        const px = Math.round(player.position.x);
+        const py = Math.round(player.position.y);
+        const pz = Math.round(player.position.z);
+        const biome = getOpenWorldBiome(world.seed, px, pz);
         badge.classList.remove('skyblock-mode');
+        badge.classList.add('openworld-mode');
+        badge.style.display = 'inline-flex';
+        text.textContent = `Open World · ${BIOME_LABELS[biome] || biome} (${px}, ${py}, ${pz})`;
+    } else {
+        badge.classList.remove('skyblock-mode', 'openworld-mode');
         badge.style.display = 'none';
     }
 }
@@ -616,6 +635,7 @@ function syncModeUI() {
         const btnMode = btn.getAttribute('data-mode');
         const isCurrent = btnMode === gameMode;
         btn.classList.toggle('active', isCurrent && btnMode === GAME_MODES.FREEPLAY);
+        btn.classList.toggle('openworld-active', isCurrent && btnMode === GAME_MODES.OPENWORLD);
         btn.classList.toggle('survival-active', isCurrent && btnMode === GAME_MODES.SURVIVAL);
         btn.classList.toggle('skyblock-active', isCurrent && btnMode === GAME_MODES.SKYBLOCK);
         btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
@@ -627,7 +647,9 @@ function syncModeUI() {
     }
 
     if (overlaySubtitle) {
-        if (isOneBlockMode()) {
+        if (isOpenWorldMode()) {
+            overlaySubtitle.textContent = 'Mode Open World: dunia voxel tak terbatas berbasis chunk dengan bioma lautan, gurun, dataran, hutan, dan pegunungan.';
+        } else if (isOneBlockMode()) {
             overlaySubtitle.textContent = 'Mode Survival 1 Blok: tambang 1 blok melayang untuk mengumpulkan sumber daya, bangun pulau, dan bertahan hidup!';
         } else if (isSkyblockMode()) {
             overlaySubtitle.textContent = 'Mode SkyBlock: pulau melayang dengan pohon & peti Air+Lava untuk membuat Generator Cobblestone.';
@@ -699,6 +721,9 @@ function loadModeState(mode) {
             hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
         }
         restorePlayerAndChests(keys);
+        if (world.isInfinite) {
+            world.updateChunksAround(player.position.x, player.position.z, true);
+        }
         if (isSurvivalLikeMode(mode)) {
             if (mode === GAME_MODES.SURVIVAL) ensureOneBlockExists();
             if (mode === GAME_MODES.SKYBLOCK) ensureSkyblockStarterResources();
@@ -706,7 +731,12 @@ function loadModeState(mode) {
         }
     } else {
         game.chests = {};
-        if (mode === GAME_MODES.SURVIVAL) {
+        if (mode === GAME_MODES.OPENWORLD) {
+            world.generateOpenWorld();
+            player.resetDefaultInventory();
+            hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
+            selectedBlockType = hotbarLoadout[0];
+        } else if (mode === GAME_MODES.SURVIVAL) {
             world.generateOneBlockTerrain('grass');
             player.resetSurvivalInventory();
             selectedBlockType = player.inventory[0]?.type || null;
@@ -730,6 +760,7 @@ function loadModeState(mode) {
 function switchGameMode(nextMode) {
     if (
         nextMode !== GAME_MODES.FREEPLAY &&
+        nextMode !== GAME_MODES.OPENWORLD &&
         nextMode !== GAME_MODES.SURVIVAL &&
         nextMode !== GAME_MODES.SKYBLOCK
     ) return;
@@ -767,11 +798,13 @@ function switchGameMode(nextMode) {
     updateXpUI();
     updateInventoryUI();
     game.showNotification(
-        isOneBlockMode()
-            ? 'Mode Survival · 1 Blok aktif!'
-            : isSkyblockMode()
-                ? 'Mode SkyBlock aktif! Buka peti untuk Air & Lava.'
-                : 'Mode Free Play aktif!'
+        isOpenWorldMode()
+            ? 'Mode Open World aktif! Dunia voxel tak terbatas.'
+            : isOneBlockMode()
+                ? 'Mode Survival · 1 Blok aktif!'
+                : isSkyblockMode()
+                    ? 'Mode SkyBlock aktif! Buka peti untuk Air & Lava.'
+                    : 'Mode Free Play aktif!'
     );
 }
 
@@ -837,6 +870,10 @@ function handleReset() {
         world.reset(GAME_MODES.SKYBLOCK, keys.world);
         const chestKey = `${SKYBLOCK_CHEST_POS.x},${SKYBLOCK_CHEST_POS.y},${SKYBLOCK_CHEST_POS.z}`;
         game.chests[chestKey] = createSkyblockStarterChestItems();
+    } else if (isOpenWorldMode()) {
+        player.resetDefaultInventory();
+        hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
+        world.reset(GAME_MODES.OPENWORLD, keys.world);
     } else {
         player.resetDefaultInventory();
         hotbarLoadout = [...DEFAULT_HOTBAR_LOADOUT];
@@ -1639,6 +1676,8 @@ function travelToDimension(targetDimension) {
             world.generateNetherTerrain();
         } else if (currentDimension === 'end') {
             world.generateEndTerrain();
+        } else if (gameMode === GAME_MODES.OPENWORLD) {
+            world.generateOpenWorld();
         } else if (gameMode === GAME_MODES.SURVIVAL) {
             world.generateOneBlockTerrain('grass');
         } else if (gameMode === GAME_MODES.SKYBLOCK) {
@@ -3191,6 +3230,29 @@ function findSurvivalIslandSpawnSpot() {
 }
 
 function spawnMob(type) {
+    if (world.isInfinite) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 14 + Math.random() * 18;
+        const ox = Math.round(player.position.x + Math.cos(angle) * dist);
+        const oz = Math.round(player.position.z + Math.sin(angle) * dist);
+        if (type === 'infectedsky' || type === 'redsun' || type === 'lunarmoon' || type === 'enderdragon') {
+            const SkyCls = type === 'infectedsky' ? InfectedSky : (type === 'redsun' ? RedSun : (type === 'enderdragon' ? EnderDragon : LunarMoon));
+            game.mobs.push(new SkyCls(ox, type === 'infectedsky' ? 14.0 : 15.0, oz, scene, world, game));
+            return;
+        }
+        let oy = world.height - 1;
+        while (oy > 0) {
+            const b = world.getBlockAt(ox, oy, oz);
+            if (b && !b.startsWith('water') && !b.startsWith('lava')) break;
+            oy--;
+        }
+        const MobCls = LAND_MOB_CLASSES[type];
+        if (oy > 0 && oy < world.height - 3 && MobCls) {
+            game.mobs.push(new MobCls(ox, oy + 0.5, oz, scene, world, game));
+        }
+        return;
+    }
+
     if (type === 'seaeater' || type === 'infectedocean' || type === 'bloop') {
         const SeaCls = type === 'bloop' ? Bloop : (type === 'infectedocean' ? InfectedOcean : SeaEater);
         if (isSurvivalRulesMode()) {
@@ -3300,6 +3362,16 @@ function spawnInitialMobs() {
 function startMobSpawner() {
     if (mobSpawnIntervalId !== null) return;
     mobSpawnIntervalId = setInterval(() => {
+        if (world.isInfinite && hasGameStarted && document.body.classList.contains('in-game')) {
+            for (let i = game.mobs.length - 1; i >= 0; i--) {
+                const mob = game.mobs[i];
+                if (!mob || mob.type === 'minecart' || mob === player.ridingMinecart) continue;
+                if (Math.hypot(mob.position.x - player.position.x, mob.position.z - player.position.z) > 75) {
+                    mob.cleanupMesh?.();
+                    game.mobs.splice(i, 1);
+                }
+            }
+        }
         if (hasGameStarted && document.body.classList.contains('in-game') && !isGameplayModalOpen() && game.mobs.length < 30) {
             const eligible = getEligibleSpawnTypes(characterSettings, game.mobs.map(m => m.type));
             if (eligible.length === 0) return;
@@ -4614,47 +4686,39 @@ function syncLaserBeams() {
     }
     activeLaserBeams = [];
 
-    let idx = 0;
-    for (let x = 0; x < world.width; x++) {
-        const worldX = x + world.xOffset;
-        for (let y = 0; y < world.height; y++) {
-            for (let z = 0; z < world.depth; z++) {
-                const raw = world.grid[idx++];
-                if (!raw || !raw.startsWith('laser_')) continue;
-                const parsed = parseBlockState(raw);
-                if (!parsed.active) continue;
-                const worldZ = z + world.zOffset;
-                const beam = computeLaserBeam(world.boundGetBlockAt, worldX, y, worldZ, parsed.facing || 'e', 20);
-                activeLaserBeams.push(beam);
+    world.forEachLoadedBlock((worldX, y, worldZ, raw) => {
+        if (!raw || !raw.startsWith('laser_')) return;
+        const parsed = parseBlockState(raw);
+        if (!parsed.active) return;
+        const beam = computeLaserBeam(world.boundGetBlockAt, worldX, y, worldZ, parsed.facing || 'e', 20);
+        activeLaserBeams.push(beam);
 
-                if (beam.length > 0) {
-                    const len = beam.worldLength ?? beam.length;
-                    const uDir = beam.unitDir || beam.dir;
-                    const midOffset = 0.5 + len * 0.5;
-                    const mx = worldX + uDir.x * midOffset;
-                    const my = y + uDir.y * midOffset;
-                    const mz = worldZ + uDir.z * midOffset;
+        if (beam.length > 0) {
+            const len = beam.worldLength ?? beam.length;
+            const uDir = beam.unitDir || beam.dir;
+            const midOffset = 0.5 + len * 0.5;
+            const mx = worldX + uDir.x * midOffset;
+            const my = y + uDir.y * midOffset;
+            const mz = worldZ + uDir.z * midOffset;
 
-                    if (uDir.y <= -0.999) {
-                        laserBeamQuat.setFromAxisAngle(LASER_X_AXIS, Math.PI);
-                    } else {
-                        laserDirVec.set(uDir.x, uDir.y, uDir.z).normalize();
-                        laserBeamQuat.setFromUnitVectors(LASER_UP_AXIS, laserDirVec);
-                    }
-
-                    const coreGeo = new THREE.BoxGeometry(0.1, len, 0.1);
-                    const glowGeo = new THREE.BoxGeometry(0.28, len, 0.28);
-                    const coreMesh = new THREE.Mesh(coreGeo, laserCoreMat);
-                    coreMesh.position.set(mx, my, mz);
-                    coreMesh.quaternion.copy(laserBeamQuat);
-                    const glowMesh = new THREE.Mesh(glowGeo, laserGlowMat);
-                    glowMesh.position.set(mx, my, mz);
-                    glowMesh.quaternion.copy(laserBeamQuat);
-                    laserBeamGroup.add(coreMesh, glowMesh);
-                }
+            if (uDir.y <= -0.999) {
+                laserBeamQuat.setFromAxisAngle(LASER_X_AXIS, Math.PI);
+            } else {
+                laserDirVec.set(uDir.x, uDir.y, uDir.z).normalize();
+                laserBeamQuat.setFromUnitVectors(LASER_UP_AXIS, laserDirVec);
             }
+
+            const coreGeo = new THREE.BoxGeometry(0.1, len, 0.1);
+            const glowGeo = new THREE.BoxGeometry(0.28, len, 0.28);
+            const coreMesh = new THREE.Mesh(coreGeo, laserCoreMat);
+            coreMesh.position.set(mx, my, mz);
+            coreMesh.quaternion.copy(laserBeamQuat);
+            const glowMesh = new THREE.Mesh(glowGeo, laserGlowMat);
+            glowMesh.position.set(mx, my, mz);
+            glowMesh.quaternion.copy(laserBeamQuat);
+            laserBeamGroup.add(coreMesh, glowMesh);
         }
-    }
+    });
 }
 
 function triggerGravityBlocksAround(cx, cy, cz, radius = 1) {
@@ -4706,43 +4770,75 @@ function refreshRedstoneAround(cx, cy, cz) {
         const wireCoords = [];
         const bounds = getWorldPistonBounds();
 
-        // 0. Update Redstone circuit wires (up to 15-hop signal propagation)
-        for (let dx = -15; dx <= 15; dx++) {
-            for (let dy = -4; dy <= 4; dy++) {
-                for (let dz = -15; dz <= 15; dz++) {
-                    const x = cx + dx;
-                    const y = cy + dy;
-                    const z = cz + dz;
-                    const raw = world.getBlockAt(x, y, z);
-                    if (!raw || normalizeBlockType(raw) !== 'redstone') continue;
-                    wireCoords.push({ x, y, z });
-                    const nextActive = isRedstoneWireActive(world.boundGetBlockAt, x, y, z);
-                    const nextType = nextActive ? 'redstone_on' : 'redstone';
-                    if (raw !== nextType) {
-                        world.addBlock(x, y, z, nextType, true, true);
-                        dirty = true;
+        const collectConnectedCircuit = (targetBase, maxDist, extraSeeds = []) => {
+            const found = [];
+            const seen = new Set();
+            const queue = [];
+            const seedAt = (ox, oy, oz, rad) => {
+                for (let dx = -rad; dx <= rad; dx++) {
+                    for (let dy = -rad; dy <= rad; dy++) {
+                        for (let dz = -rad; dz <= rad; dz++) {
+                            const sx = ox + dx;
+                            const sy = oy + dy;
+                            const sz = oz + dz;
+                            const raw = world.getBlockAt(sx, sy, sz);
+                            if (!raw || normalizeBlockType(raw) !== targetBase) continue;
+                            const k = `${sx},${sy},${sz}`;
+                            if (seen.has(k)) continue;
+                            seen.add(k);
+                            queue.push({ x: sx, y: sy, z: sz, dist: 0 });
+                        }
+                    }
+                }
+            };
+            seedAt(cx, cy, cz, 2);
+            for (const s of extraSeeds) seedAt(s.x, s.y, s.z, 1);
+            while (queue.length > 0) {
+                const cur = queue.shift();
+                found.push(cur);
+                if (cur.dist >= maxDist) continue;
+                for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const nx = cur.x + dx;
+                        const ny = cur.y + dy;
+                        const nz = cur.z + dz;
+                        const k = `${nx},${ny},${nz}`;
+                        if (seen.has(k)) continue;
+                        const raw = world.getBlockAt(nx, ny, nz);
+                        if (!raw || normalizeBlockType(raw) !== targetBase) continue;
+                        seen.add(k);
+                        queue.push({ x: nx, y: ny, z: nz, dist: cur.dist + 1 });
                     }
                 }
             }
+            return found;
+        };
+
+        // 0. Update Redstone circuit wires (up to REDSTONE_MAX_HOPS connected propagation)
+        const wireList = collectConnectedCircuit('redstone', REDSTONE_MAX_HOPS + 2);
+        for (const w of wireList) {
+            const raw = world.getBlockAt(w.x, w.y, w.z);
+            if (!raw) continue;
+            wireCoords.push({ x: w.x, y: w.y, z: w.z });
+            const nextActive = isRedstoneWireActive(world.boundGetBlockAt, w.x, w.y, w.z);
+            const nextType = nextActive ? 'redstone_on' : 'redstone';
+            if (raw !== nextType) {
+                world.addBlock(w.x, w.y, w.z, nextType, true, true);
+                dirty = true;
+            }
         }
 
-        // 1. Update Powered Rails (supports up to 8-rail propagation from switches or wires)
-        for (let dx = -16; dx <= 16; dx++) {
-            for (let dy = -4; dy <= 4; dy++) {
-                for (let dz = -16; dz <= 16; dz++) {
-                    const x = cx + dx;
-                    const y = cy + dy;
-                    const z = cz + dz;
-                    const raw = world.getBlockAt(x, y, z);
-                    if (!raw || normalizeBlockType(raw) !== 'powered_rail') continue;
-                    const parsed = parseBlockState(raw);
-                    const nextActive = isPoweredRailActive(world.boundGetBlockAt, x, y, z);
-                    const nextType = `powered_rail_${parsed.shape}${nextActive ? '_on' : ''}`;
-                    if (raw !== nextType) {
-                        world.addBlock(x, y, z, nextType, true, true);
-                        dirty = true;
-                    }
-                }
+        // 1. Update Powered Rails (supports up to POWERED_RAIL_MAX_HOPS connected propagation)
+        const railList = collectConnectedCircuit('powered_rail', POWERED_RAIL_MAX_HOPS + 2, wireCoords);
+        for (const r of railList) {
+            const raw = world.getBlockAt(r.x, r.y, r.z);
+            if (!raw) continue;
+            const parsed = parseBlockState(raw);
+            const nextActive = isPoweredRailActive(world.boundGetBlockAt, r.x, r.y, r.z);
+            const nextType = `powered_rail_${parsed.shape}${nextActive ? '_on' : ''}`;
+            if (raw !== nextType) {
+                world.addBlock(r.x, r.y, r.z, nextType, true, true);
+                dirty = true;
             }
         }
 
@@ -5102,7 +5198,7 @@ function updateXpUI() {
     xpLevelNumEl.textContent = String(player.xpLevel);
 }
 
-if (isSurvivalRulesMode()) {
+if (isSurvivalRulesMode() || isOpenWorldMode()) {
     loadModeState(gameMode);
 } else if (world.loadedFromSave) {
     restorePlayerAndChests(getModeStorageKeys(GAME_MODES.FREEPLAY));
@@ -5256,7 +5352,17 @@ function animate() {
     }
 
     player.update(dt);
-    gameRenderer.updateEnvironment(dt);
+    if (world.isInfinite) {
+        if (world.updateChunksAround(player.position.x, player.position.z)) {
+            syncLaserBeams();
+        }
+        const hudKey = `${Math.round(player.position.x)},${Math.round(player.position.y)},${Math.round(player.position.z)}`;
+        if (hudKey !== _lastOpenWorldHudKey) {
+            _lastOpenWorldHudKey = hudKey;
+            updateOneBlockBadgeUI();
+        }
+    }
+    gameRenderer.updateEnvironment(dt, player.position);
 
     for (let i = game.mobs.length - 1; i >= 0; i--) {
         game.mobs[i].update(dt);

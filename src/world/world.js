@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { sounds } from '../utils/audio.js';
 import { textures } from '../utils/textures.js';
 import {
+    CHUNK_SIZE,
+    generateOpenWorldChunk
+} from '../utils/openWorld.js';
+import {
     normalizeBlockType,
     parseBlockState,
     checkGridAABB,
@@ -154,6 +158,21 @@ export class World {
         this.xOffset = -this.width / 2;
         this.zOffset = -this.depth / 2;
 
+        // Infinite Open World chunk streaming state (enabled only in Open World mode)
+        this.isInfinite = false;
+        this.seed = 1337;
+        this.chunkSize = CHUNK_SIZE;
+        const isSmallViewport = typeof window !== 'undefined' && (
+            ('ontouchstart' in window) ||
+            (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+            window.innerWidth < 950
+        );
+        this.chunkRadius = isSmallViewport ? 2 : 3;
+        this.centerChunkX = 0;
+        this.centerChunkZ = 0;
+        this.chunks = new Map();
+        this.blockDeltas = new Map();
+
         this.grid = new Array(this.width * this.height * this.depth);
         this.instancedMeshMap = new Map();
         this.auxMeshMap = new Map();
@@ -182,6 +201,131 @@ export class World {
 
         this.boundGetBlockAt = this.getBlockAt.bind(this);
         this.init();
+    }
+
+    _chunkKey(cx, cz) {
+        return `${cx},${cz}`;
+    }
+
+    _worldToChunk(wx, wz) {
+        const rx = Math.round(wx);
+        const rz = Math.round(wz);
+        const s = this.chunkSize;
+        const cx = Math.floor(rx / s);
+        const cz = Math.floor(rz / s);
+        const lx = ((rx % s) + s) % s;
+        const lz = ((rz % s) + s) % s;
+        return { cx, cz, lx, lz, rx, rz };
+    }
+
+    _chunkLocalIdx(lx, ly, lz) {
+        return (lx * this.height + ly) * this.chunkSize + lz;
+    }
+
+    _resetToFixedGrid() {
+        this.isInfinite = false;
+        this.chunks.clear();
+        this.blockDeltas.clear();
+        this.width = 96;
+        this.depth = 96;
+        this.xOffset = -this.width / 2;
+        this.zOffset = -this.depth / 2;
+    }
+
+    generateOpenWorld(seed = Math.floor(Math.random() * 900000) + 100000) {
+        this.loadedFromSave = false;
+        this.isInfinite = true;
+        this.seed = seed | 0;
+        this.chunks.clear();
+        this.blockDeltas.clear();
+        this.centerChunkX = NaN;
+        this.centerChunkZ = NaN;
+        this.updateChunksAround(0, 0, true);
+    }
+
+    updateChunksAround(worldX, worldZ, force = false) {
+        if (!this.isInfinite) return false;
+        const cx = Math.floor(Math.round(worldX) / this.chunkSize);
+        const cz = Math.floor(Math.round(worldZ) / this.chunkSize);
+        if (!force && cx === this.centerChunkX && cz === this.centerChunkZ) {
+            return false;
+        }
+        const r = this.chunkRadius;
+        let changed = force;
+
+        for (let dx = -r; dx <= r; dx++) {
+            for (let dz = -r; dz <= r; dz++) {
+                const ncx = cx + dx;
+                const ncz = cz + dz;
+                const key = this._chunkKey(ncx, ncz);
+                if (!this.chunks.has(key)) {
+                    this.chunks.set(key, generateOpenWorldChunk(this.seed, ncx, ncz, this.height, this.blockDeltas));
+                    changed = true;
+                }
+            }
+        }
+
+        const evictDist = r + 1;
+        for (const key of this.chunks.keys()) {
+            const [kcx, kcz] = key.split(',').map(Number);
+            if (Math.abs(kcx - cx) > evictDist || Math.abs(kcz - cz) > evictDist) {
+                this.chunks.delete(key);
+                changed = true;
+            }
+        }
+
+        this.centerChunkX = cx;
+        this.centerChunkZ = cz;
+        this.xOffset = (cx - r) * this.chunkSize;
+        this.zOffset = (cz - r) * this.chunkSize;
+        this.width = (r * 2 + 1) * this.chunkSize;
+        this.depth = (r * 2 + 1) * this.chunkSize;
+
+        if (changed) {
+            this.updateMesh();
+        }
+        return changed;
+    }
+
+    forEachLoadedBlock(cb) {
+        if (this.isInfinite) {
+            const r = this.chunkRadius;
+            const s = this.chunkSize;
+            for (let dx = -r; dx <= r; dx++) {
+                for (let dz = -r; dz <= r; dz++) {
+                    const cx = this.centerChunkX + dx;
+                    const cz = this.centerChunkZ + dz;
+                    const chunk = this.chunks.get(this._chunkKey(cx, cz));
+                    if (!chunk) continue;
+                    const baseWX = cx * s;
+                    const baseWZ = cz * s;
+                    for (let lx = 0; lx < s; lx++) {
+                        for (let y = 0; y < this.height; y++) {
+                            const rowOff = (lx * this.height + y) * s;
+                            for (let lz = 0; lz < s; lz++) {
+                                const raw = chunk[rowOff + lz];
+                                if (raw !== undefined) {
+                                    cb(baseWX + lx, y, baseWZ + lz, raw);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        let idx = 0;
+        for (let x = 0; x < this.width; x++) {
+            const worldX = x + this.xOffset;
+            for (let y = 0; y < this.height; y++) {
+                for (let z = 0; z < this.depth; z++) {
+                    const raw = this.grid[idx++];
+                    if (raw !== undefined) {
+                        cb(worldX, y, z + this.zOffset, raw);
+                    }
+                }
+            }
+        }
     }
 
     getGridIndex(x, y, z) {
@@ -501,13 +645,13 @@ export class World {
             stone: 45000,
             cobblestone: 15000,
             dirt: 25000,
-            grass: 14000,
+            grass: 24000,
             obsidian: 14000,
-            bedrock: 10000,
+            bedrock: 18000,
             bedrock_generator: 500,
-            wood: 5000,
+            wood: 6000,
             planks: 10000,
-            leaf: 10000,
+            leaf: 18000,
             brick: 5000,
             emerald: 2000,
             diamond: 2000,
@@ -516,7 +660,7 @@ export class World {
             water: 22000,
             lava: 15000,
             quartz: 5000,
-            sand: 14000,
+            sand: 16000,
             farmland: 5000,
             lucky: 2000,
             magma: 5000,
@@ -667,6 +811,7 @@ export class World {
     }
 
     generateTerrain() {
+        this._resetToFixedGrid();
         this.loadedFromSave = false;
         this.grid = new Array(this.width * this.height * this.depth);
         const flatY = 6;
@@ -720,6 +865,7 @@ export class World {
     }
 
     generateOneBlockTerrain(initialBlock = 'grass') {
+        this._resetToFixedGrid();
         this.loadedFromSave = false;
         this.grid = new Array(this.width * this.height * this.depth);
         const idx = this.getGridIndex(0, 6, 0);
@@ -730,6 +876,7 @@ export class World {
     }
 
     generateSkyblockTerrain() {
+        this._resetToFixedGrid();
         this.loadedFromSave = false;
         this.grid = new Array(this.width * this.height * this.depth);
 
@@ -770,6 +917,7 @@ export class World {
     }
 
     generateNetherTerrain() {
+        this._resetToFixedGrid();
         this.loadedFromSave = false;
         this.grid = new Array(this.width * this.height * this.depth);
 
@@ -884,6 +1032,7 @@ export class World {
     }
 
     generateEndTerrain() {
+        this._resetToFixedGrid();
         this.loadedFromSave = false;
         this.grid = new Array(this.width * this.height * this.depth);
 
@@ -1022,120 +1171,171 @@ export class World {
             }
         };
 
-        const strideX = this.height * this.depth;
-        let idx = 0;
-        for (let x = 0; x < this.width; x++) {
-            const worldX = x + this.xOffset;
-            for (let y = 0; y < this.height; y++) {
-                for (let z = 0; z < this.depth; z++) {
-                    const type = this.grid[idx];
-                    if (type !== undefined) {
-                        const parsed = parseBlockState(type);
-                        const baseType = parsed.base;
-                        if (this.isBlockVisibleAtIndex(x, y, z, baseType)) {
-                            const worldZ = z + this.zOffset;
-                            if (baseType === 'rail') {
-                                if (parsed.shape.startsWith('asc_')) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'rail_slope', worldX, y, worldZ, RAIL_SLOPE_QUATS[parsed.shape] || RAIL_SLOPE_QUATS.asc_n);
-                                } else if (parsed.shape === 'ns' || parsed.shape === 'ew') {
-                                    pushToMap(this.instancedMeshMap, counts, 'rail', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
-                                } else {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'rail_curve', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
-                                }
-                            } else if (baseType === 'powered_rail') {
-                                if (parsed.shape.startsWith('asc_')) {
-                                    const slopeKey = parsed.active ? 'powered_rail_slope_on' : 'powered_rail_slope_off';
-                                    pushToMap(this.auxMeshMap, auxCounts, slopeKey, worldX, y, worldZ, RAIL_SLOPE_QUATS[parsed.shape] || RAIL_SLOPE_QUATS.asc_n);
-                                } else if (parsed.shape !== 'ns' && parsed.shape !== 'ew') {
-                                    const curveKey = parsed.active ? 'powered_rail_curve_on' : 'powered_rail_curve_off';
-                                    pushToMap(this.auxMeshMap, auxCounts, curveKey, worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
-                                } else if (parsed.active) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'powered_rail_on', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
-                                } else {
-                                    pushToMap(this.instancedMeshMap, counts, 'powered_rail', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
-                                }
-                            } else if (baseType === 'redstone') {
-                                if (parsed.active) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'redstone_on', worldX, y, worldZ, identityQuat);
-                                } else {
-                                    pushToMap(this.instancedMeshMap, counts, 'redstone', worldX, y, worldZ, identityQuat);
-                                }
-                            } else if (baseType === 'laser') {
-                                const q = LASER_FACING_QUATS[parsed.facing] || identityQuat;
-                                if (parsed.active) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'laser_on', worldX, y, worldZ, q);
-                                } else {
-                                    pushToMap(this.instancedMeshMap, counts, 'laser', worldX, y, worldZ, q);
-                                }
-                            } else if (baseType === 'saw') {
-                                pushToMap(this.instancedMeshMap, counts, 'saw', worldX, y, worldZ, identityQuat);
-                                this.sawPositions.push({ x: worldX, y, z: worldZ });
-                                pushToMap(this.auxMeshMap, auxCounts, 'saw_blade', worldX, y + 0.08, worldZ, sawQuat);
-                            } else if (baseType === 'fence') {
-                                pushToMap(this.instancedMeshMap, counts, 'fence', worldX, y, worldZ, identityQuat);
-                                if (z > 0 && canBarrierConnectTo(this.grid[idx - 1])) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
-                                }
-                                if (z < this.depth - 1 && canBarrierConnectTo(this.grid[idx + 1])) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
-                                }
-                                if (x > 0 && canBarrierConnectTo(this.grid[idx - strideX])) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
-                                }
-                                if (x < this.width - 1 && canBarrierConnectTo(this.grid[idx + strideX])) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
-                                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
-                                }
-                            } else if (baseType === 'wire') {
-                                pushToMap(this.instancedMeshMap, counts, 'wire', worldX, y, worldZ, identityQuat);
-                                const dirs = [];
-                                if (z > 0 && canBarrierConnectTo(this.grid[idx - 1])) dirs.push('n');
-                                if (z < this.depth - 1 && canBarrierConnectTo(this.grid[idx + 1])) dirs.push('s');
-                                if (x > 0 && canBarrierConnectTo(this.grid[idx - strideX])) dirs.push('w');
-                                if (x < this.width - 1 && canBarrierConnectTo(this.grid[idx + strideX])) dirs.push('e');
-                                const wireDirs = dirs.length > 0 ? dirs : ['e', 'w'];
-                                for (const d of wireDirs) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'wire_panel', worldX, y, worldZ, CARDINAL_Y_QUATS[d]);
-                                }
-                            } else if (baseType === 'piston') {
-                                const q = FACING_QUATS[parsed.facing] || identityQuat;
-                                if (parsed.extended) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'piston_ext_base', worldX, y, worldZ, q);
-                                } else {
-                                    pushToMap(this.instancedMeshMap, counts, 'piston', worldX, y, worldZ, q);
-                                }
-                            } else if (baseType === 'piston_head') {
-                                const q = FACING_QUATS[parsed.facing] || identityQuat;
-                                pushToMap(this.auxMeshMap, auxCounts, 'piston_head_plate', worldX, y, worldZ, q);
-                                pushToMap(this.auxMeshMap, auxCounts, 'piston_head_rod', worldX, y, worldZ, q);
-                            } else if (baseType === 'lever') {
-                                const q = FACING_QUATS[parsed.facing] || identityQuat;
-                                pushToMap(this.instancedMeshMap, counts, 'lever', worldX, y, worldZ, q);
-                                pushToMap(this.auxMeshMap, auxCounts, parsed.active ? 'lever_handle_on' : 'lever_handle_off', worldX, y, worldZ, q);
-                            } else if (baseType === 'pressure_plate') {
-                                if (parsed.pressed || parsed.active) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'pressure_plate_depressed', worldX, y, worldZ, identityQuat);
-                                } else {
-                                    pushToMap(this.instancedMeshMap, counts, 'pressure_plate', worldX, y, worldZ, identityQuat);
-                                }
-                            } else if (baseType === 'end_portal_frame') {
-                                pushToMap(this.instancedMeshMap, counts, 'end_portal_frame', worldX, y, worldZ, identityQuat);
-                                if (parsed.active) {
-                                    pushToMap(this.auxMeshMap, auxCounts, 'end_portal_eye', worldX, y, worldZ, identityQuat);
-                                }
-                            } else if (baseType === 'nether_portal') {
-                                const q = parsed.shape === 'ns' ? RAIL_Y_QUATS.ew : identityQuat;
-                                pushToMap(this.instancedMeshMap, counts, 'nether_portal', worldX, y, worldZ, q);
-                            } else {
-                                const q = baseType === 'button' ? (FACING_QUATS[parsed.facing] || identityQuat) : identityQuat;
-                                pushToMap(this.instancedMeshMap, counts, baseType, worldX, y, worldZ, q);
+        const renderVoxelAt = (worldX, y, worldZ, type, getNeighbor) => {
+            const parsed = parseBlockState(type);
+            const baseType = parsed.base;
+            if (baseType === 'rail') {
+                if (parsed.shape.startsWith('asc_')) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'rail_slope', worldX, y, worldZ, RAIL_SLOPE_QUATS[parsed.shape] || RAIL_SLOPE_QUATS.asc_n);
+                } else if (parsed.shape === 'ns' || parsed.shape === 'ew') {
+                    pushToMap(this.instancedMeshMap, counts, 'rail', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
+                } else {
+                    pushToMap(this.auxMeshMap, auxCounts, 'rail_curve', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
+                }
+            } else if (baseType === 'powered_rail') {
+                if (parsed.shape.startsWith('asc_')) {
+                    const slopeKey = parsed.active ? 'powered_rail_slope_on' : 'powered_rail_slope_off';
+                    pushToMap(this.auxMeshMap, auxCounts, slopeKey, worldX, y, worldZ, RAIL_SLOPE_QUATS[parsed.shape] || RAIL_SLOPE_QUATS.asc_n);
+                } else if (parsed.shape !== 'ns' && parsed.shape !== 'ew') {
+                    const curveKey = parsed.active ? 'powered_rail_curve_on' : 'powered_rail_curve_off';
+                    pushToMap(this.auxMeshMap, auxCounts, curveKey, worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
+                } else if (parsed.active) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'powered_rail_on', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
+                } else {
+                    pushToMap(this.instancedMeshMap, counts, 'powered_rail', worldX, y, worldZ, RAIL_Y_QUATS[parsed.shape] || identityQuat);
+                }
+            } else if (baseType === 'redstone') {
+                pushToMap(parsed.active ? this.auxMeshMap : this.instancedMeshMap, parsed.active ? auxCounts : counts, parsed.active ? 'redstone_on' : 'redstone', worldX, y, worldZ, identityQuat);
+            } else if (baseType === 'laser') {
+                const q = LASER_FACING_QUATS[parsed.facing] || identityQuat;
+                pushToMap(parsed.active ? this.auxMeshMap : this.instancedMeshMap, parsed.active ? auxCounts : counts, parsed.active ? 'laser_on' : 'laser', worldX, y, worldZ, q);
+            } else if (baseType === 'saw') {
+                pushToMap(this.instancedMeshMap, counts, 'saw', worldX, y, worldZ, identityQuat);
+                this.sawPositions.push({ x: worldX, y, z: worldZ });
+                pushToMap(this.auxMeshMap, auxCounts, 'saw_blade', worldX, y + 0.08, worldZ, sawQuat);
+            } else if (baseType === 'fence') {
+                pushToMap(this.instancedMeshMap, counts, 'fence', worldX, y, worldZ, identityQuat);
+                if (canBarrierConnectTo(getNeighbor(0, 0, -1))) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.n);
+                }
+                if (canBarrierConnectTo(getNeighbor(0, 0, 1))) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.s);
+                }
+                if (canBarrierConnectTo(getNeighbor(-1, 0, 0))) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.w);
+                }
+                if (canBarrierConnectTo(getNeighbor(1, 0, 0))) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_upper', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
+                    pushToMap(this.auxMeshMap, auxCounts, 'fence_rail_lower', worldX, y, worldZ, CARDINAL_Y_QUATS.e);
+                }
+            } else if (baseType === 'wire') {
+                pushToMap(this.instancedMeshMap, counts, 'wire', worldX, y, worldZ, identityQuat);
+                const dirs = [];
+                if (canBarrierConnectTo(getNeighbor(0, 0, -1))) dirs.push('n');
+                if (canBarrierConnectTo(getNeighbor(0, 0, 1))) dirs.push('s');
+                if (canBarrierConnectTo(getNeighbor(-1, 0, 0))) dirs.push('w');
+                if (canBarrierConnectTo(getNeighbor(1, 0, 0))) dirs.push('e');
+                for (const d of (dirs.length > 0 ? dirs : ['e', 'w'])) {
+                    pushToMap(this.auxMeshMap, auxCounts, 'wire_panel', worldX, y, worldZ, CARDINAL_Y_QUATS[d]);
+                }
+            } else if (baseType === 'piston') {
+                const q = FACING_QUATS[parsed.facing] || identityQuat;
+                if (parsed.extended) pushToMap(this.auxMeshMap, auxCounts, 'piston_ext_base', worldX, y, worldZ, q);
+                else pushToMap(this.instancedMeshMap, counts, 'piston', worldX, y, worldZ, q);
+            } else if (baseType === 'piston_head') {
+                const q = FACING_QUATS[parsed.facing] || identityQuat;
+                pushToMap(this.auxMeshMap, auxCounts, 'piston_head_plate', worldX, y, worldZ, q);
+                pushToMap(this.auxMeshMap, auxCounts, 'piston_head_rod', worldX, y, worldZ, q);
+            } else if (baseType === 'lever') {
+                const q = FACING_QUATS[parsed.facing] || identityQuat;
+                pushToMap(this.instancedMeshMap, counts, 'lever', worldX, y, worldZ, q);
+                pushToMap(this.auxMeshMap, auxCounts, parsed.active ? 'lever_handle_on' : 'lever_handle_off', worldX, y, worldZ, q);
+            } else if (baseType === 'pressure_plate') {
+                if (parsed.pressed || parsed.active) pushToMap(this.auxMeshMap, auxCounts, 'pressure_plate_depressed', worldX, y, worldZ, identityQuat);
+                else pushToMap(this.instancedMeshMap, counts, 'pressure_plate', worldX, y, worldZ, identityQuat);
+            } else if (baseType === 'end_portal_frame') {
+                pushToMap(this.instancedMeshMap, counts, 'end_portal_frame', worldX, y, worldZ, identityQuat);
+                if (parsed.active) pushToMap(this.auxMeshMap, auxCounts, 'end_portal_eye', worldX, y, worldZ, identityQuat);
+            } else if (baseType === 'nether_portal') {
+                const q = parsed.shape === 'ns' ? RAIL_Y_QUATS.ew : identityQuat;
+                pushToMap(this.instancedMeshMap, counts, 'nether_portal', worldX, y, worldZ, q);
+            } else {
+                const q = baseType === 'button' ? (FACING_QUATS[parsed.facing] || identityQuat) : identityQuat;
+                pushToMap(this.instancedMeshMap, counts, baseType, worldX, y, worldZ, q);
+            }
+        };
+
+        if (this.isInfinite) {
+            const s = this.chunkSize;
+            const h = this.height;
+            const r = this.chunkRadius;
+            const strideLX = h * s;
+            const isOpenTo = (nType, curBase) => {
+                if (nType === undefined || nType === null) return true;
+                const nBase = normalizeBlockType(nType);
+                if (!TRANSPARENT_BASE_TYPES.has(nBase)) return false;
+                if (nBase === curBase && (curBase === 'water' || curBase === 'lava' || curBase === 'nether_portal' || curBase === 'end_portal')) return false;
+                return true;
+            };
+            for (let dcx = -r; dcx <= r; dcx++) {
+                for (let dcz = -r; dcz <= r; dcz++) {
+                    const cx = this.centerChunkX + dcx;
+                    const cz = this.centerChunkZ + dcz;
+                    const chunk = this.chunks.get(this._chunkKey(cx, cz));
+                    if (!chunk) continue;
+                    const baseWX = cx * s;
+                    const baseWZ = cz * s;
+                    for (let lx = 0; lx < s; lx++) {
+                        const wx = baseWX + lx;
+                        for (let y = 0; y < h; y++) {
+                            const baseOff = lx * strideLX + y * s;
+                            for (let lz = 0; lz < s; lz++) {
+                                const type = chunk[baseOff + lz];
+                                if (type === undefined) continue;
+                                const curBase = normalizeBlockType(type);
+                                const wz = baseWZ + lz;
+                                const getN = (dx, dy, dz) => {
+                                    const nlx = lx + dx;
+                                    const ny = y + dy;
+                                    const nlz = lz + dz;
+                                    if (ny < 0 || ny >= h) return null;
+                                    if (nlx >= 0 && nlx < s && nlz >= 0 && nlz < s) {
+                                        return chunk[nlx * strideLX + ny * s + nlz];
+                                    }
+                                    return this.getBlockAt(wx + dx, ny, wz + dz);
+                                };
+                                const visible =
+                                    curBase === 'water' ||
+                                    y === 0 || y === h - 1 ||
+                                    isOpenTo(getN(1, 0, 0), curBase) ||
+                                    isOpenTo(getN(-1, 0, 0), curBase) ||
+                                    isOpenTo(getN(0, 1, 0), curBase) ||
+                                    isOpenTo(getN(0, -1, 0), curBase) ||
+                                    isOpenTo(getN(0, 0, 1), curBase) ||
+                                    isOpenTo(getN(0, 0, -1), curBase);
+                                if (visible) renderVoxelAt(wx, y, wz, type, getN);
                             }
                         }
                     }
-                    idx++;
+                }
+            }
+        } else {
+            const strideX = this.height * this.depth;
+            let idx = 0;
+            for (let x = 0; x < this.width; x++) {
+                const worldX = x + this.xOffset;
+                for (let y = 0; y < this.height; y++) {
+                    for (let z = 0; z < this.depth; z++) {
+                        const type = this.grid[idx];
+                        if (type !== undefined) {
+                            const baseType = normalizeBlockType(type);
+                            if (this.isBlockVisibleAtIndex(x, y, z, baseType)) {
+                                const worldZ = z + this.zOffset;
+                                const curIdx = idx;
+                                renderVoxelAt(worldX, y, worldZ, type, (dx, dy, dz) => {
+                                    if (dx === -1) return x > 0 ? this.grid[curIdx - strideX] : null;
+                                    if (dx === 1) return x < this.width - 1 ? this.grid[curIdx + strideX] : null;
+                                    if (dz === -1) return z > 0 ? this.grid[curIdx - 1] : null;
+                                    if (dz === 1) return z < this.depth - 1 ? this.grid[curIdx + 1] : null;
+                                    return null;
+                                });
+                            }
+                        }
+                        idx++;
+                    }
                 }
             }
         }
@@ -1258,22 +1458,45 @@ export class World {
     }
 
     getBlockAt(x, y, z) {
-        const idx = this.getGridIndex(x, y, z);
+        const ly = Math.round(y);
+        if (ly < 0 || ly >= this.height) return null;
+        if (this.isInfinite) {
+            const { cx, cz, lx, lz } = this._worldToChunk(x, z);
+            const chunk = this.chunks.get(this._chunkKey(cx, cz));
+            if (!chunk) return null;
+            return chunk[this._chunkLocalIdx(lx, ly, lz)] || null;
+        }
+        const idx = this.getGridIndex(x, ly, z);
         return idx !== -1 ? (this.grid[idx] || null) : null;
     }
 
     addBlock(x, y, z, type, silent = false, skipUpdate = false) {
-        const idx = this.getGridIndex(x, y, z);
-        if (idx === -1) return false;
-        if (this.grid[idx] !== undefined) {
-            this.removeBlock(x, y, z, true, true);
-        }
+        const ry = Math.round(y);
+        if (ry < 0 || ry >= this.height) return false;
 
         let finalType = type;
         if (type === 'water') finalType = 'water_source';
         if (type === 'lava') finalType = 'lava_source';
 
-        this.grid[idx] = finalType;
+        if (this.isInfinite) {
+            const { cx, cz, lx, lz, rx, rz } = this._worldToChunk(x, z);
+            const cKey = this._chunkKey(cx, cz);
+            let chunk = this.chunks.get(cKey);
+            if (!chunk) {
+                chunk = generateOpenWorldChunk(this.seed, cx, cz, this.height, this.blockDeltas);
+                this.chunks.set(cKey, chunk);
+            }
+            const lIdx = this._chunkLocalIdx(lx, ry, lz);
+            chunk[lIdx] = finalType;
+            this.blockDeltas.set(`${rx},${ry},${rz}`, finalType);
+        } else {
+            const idx = this.getGridIndex(x, ry, z);
+            if (idx === -1) return false;
+            if (this.grid[idx] !== undefined) {
+                this.removeBlock(x, ry, z, true, true);
+            }
+            this.grid[idx] = finalType;
+        }
         if (!skipUpdate) {
             this.updateMesh();
         }
@@ -1301,11 +1524,24 @@ export class World {
     }
 
     removeBlock(x, y, z, silent = false, skipUpdate = false) {
-        const idx = this.getGridIndex(x, y, z);
-        if (idx === -1 || this.grid[idx] === undefined) return null;
-
-        const type = this.grid[idx];
-        this.grid[idx] = undefined;
+        const ry = Math.round(y);
+        if (ry < 0 || ry >= this.height) return null;
+        let type = null;
+        if (this.isInfinite) {
+            const { cx, cz, lx, lz, rx, rz } = this._worldToChunk(x, z);
+            const chunk = this.chunks.get(this._chunkKey(cx, cz));
+            if (!chunk) return null;
+            const lIdx = this._chunkLocalIdx(lx, ry, lz);
+            type = chunk[lIdx];
+            if (type === undefined) return null;
+            chunk[lIdx] = undefined;
+            this.blockDeltas.set(`${rx},${ry},${rz}`, null);
+        } else {
+            const idx = this.getGridIndex(x, ry, z);
+            if (idx === -1 || this.grid[idx] === undefined) return null;
+            type = this.grid[idx];
+            this.grid[idx] = undefined;
+        }
         if (!skipUpdate) {
             this.updateMesh();
         }
@@ -1388,6 +1624,25 @@ export class World {
     }
 
     tickLiquids() {
+        if (this.isInfinite) {
+            let changed = false;
+            const ops = [];
+            this.forEachLoadedBlock((wx, wy, wz, type) => {
+                if (type === 'bedrock_generator' && wy < this.height - 1 && !this.getBlockAt(wx, wy + 1, wz)) {
+                    ops.push({ x: wx, y: wy + 1, z: wz, type: 'bedrock' });
+                } else if (type.startsWith('lava_')) {
+                    if (wy > 0 && isBedrockGeneratorReaction(type, this.getBlockAt(wx, wy - 1, wz))) {
+                        ops.push({ x: wx, y: wy, z: wz, type: 'bedrock' });
+                    }
+                }
+            });
+            for (const op of ops) {
+                this.addBlock(op.x, op.y, op.z, op.type, true, true);
+                changed = true;
+            }
+            if (changed) this.updateMesh();
+            return;
+        }
         let changed = false;
         const proposedAdditions = new Map();
         const toRemove = new Set();
@@ -1594,6 +1849,16 @@ export class World {
 
     save(storageKey = 'nizamcraft-save') {
         try {
+            if (this.isInfinite) {
+                const data = {
+                    version: WORLD_SAVE_VERSION,
+                    infinite: true,
+                    seed: this.seed,
+                    deltas: [...this.blockDeltas.entries()]
+                };
+                localStorage.setItem(storageKey, JSON.stringify(data));
+                return true;
+            }
             const entries = [];
             for (let idx = 0; idx < this.grid.length; idx++) {
                 const type = this.grid[idx];
@@ -1635,6 +1900,21 @@ export class World {
                 return false;
             }
 
+            if (data.infinite === true) {
+                this.isInfinite = true;
+                this.seed = Number.isFinite(data.seed) ? (data.seed | 0) : 1337;
+                this.chunks.clear();
+                this.blockDeltas = new Map(Array.isArray(data.deltas) ? data.deltas : []);
+                this.centerChunkX = NaN;
+                this.centerChunkZ = NaN;
+                this.updateChunksAround(0, 0, true);
+                this.loadedFromSave = true;
+                return true;
+            }
+
+            this.isInfinite = false;
+            this.chunks.clear();
+            this.blockDeltas.clear();
             this.width = data.width || 96;
             this.height = data.height || 24;
             this.depth = data.depth || 96;
@@ -1664,7 +1944,9 @@ export class World {
     }
 
     reset(mode = 'freeplay', storageKey = 'nizamcraft-save') {
-        if (mode === 'survival') {
+        if (mode === 'openworld') {
+            this.generateOpenWorld();
+        } else if (mode === 'survival') {
             this.generateOneBlockTerrain('grass');
         } else if (mode === 'skyblock') {
             this.generateSkyblockTerrain();

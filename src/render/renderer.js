@@ -77,14 +77,24 @@ export class GameRenderer {
         this.scene.add(group);
     }
 
-    updateEnvironment(dt) {
+    updateEnvironment(dt, anchorPos = null) {
+        const ax = anchorPos ? anchorPos.x : 0;
+        const az = anchorPos ? anchorPos.z : 0;
+        if (this.lights.directional && anchorPos) {
+            const tx = Math.round(ax);
+            const tz = Math.round(az);
+            this.lights.directional.target.position.set(tx, 0, tz);
+            this.lights.directional.position.set(tx + 20, 40, tz + 20);
+        }
         if (!this.cloudGroup || !this.cloudGroup.visible || !Number.isFinite(dt) || dt <= 0) return;
         const drift = 0.85 * dt;
+        const span = 72;
         for (const cloud of this.cloudGroup.children) {
             cloud.position.x += drift;
-            if (cloud.position.x > 72) {
-                cloud.position.x = -72;
-            }
+            if (cloud.position.x > ax + span) cloud.position.x -= span * 2;
+            else if (cloud.position.x < ax - span) cloud.position.x += span * 2;
+            if (cloud.position.z > az + span) cloud.position.z -= span * 2;
+            else if (cloud.position.z < az - span) cloud.position.z += span * 2;
         }
     }
 
@@ -116,6 +126,7 @@ export class GameRenderer {
         }
 
         this.scene.add(dirLight);
+        this.scene.add(dirLight.target);
         this.lights.directional = dirLight;
     }
 

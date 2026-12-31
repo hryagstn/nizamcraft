@@ -687,14 +687,14 @@ test('redstone evaluator powers direct neighbors, attached blocks, and 8-rail po
     blocks.set(key(-1, 7, 0), 'lever_w');
     assert.equal(isMechanismPowered(getBlockAt, 1, 7, 0), false);
 
-    // Powered rail propagation reaches 8 rails, stops at 9th
+    // Powered rail propagation reaches 64 rails, stops at 65th
     blocks.clear();
-    for (let x = 0; x <= 9; x++) {
+    for (let x = 0; x <= 65; x++) {
         blocks.set(key(x, 7, 0), 'powered_rail_ew');
     }
     blocks.set(key(0, 7, 1), 'lever_up_on');
-    assert.equal(isPoweredRailActive(getBlockAt, 8, 7, 0), true);
-    assert.equal(isPoweredRailActive(getBlockAt, 9, 7, 0), false);
+    assert.equal(isPoweredRailActive(getBlockAt, 64, 7, 0), true);
+    assert.equal(isPoweredRailActive(getBlockAt, 65, 7, 0), false);
 });
 
 test('planPistonPush handles 12-block push limit, immovable blocks, crushables, and camera facing', () => {
@@ -2873,4 +2873,80 @@ test('minecart keeps momentum around 5x5 rollercoaster turns while holding W, on
         perp = stepMinecartOnRail({ ...perp, rail: r, isPowered: false, getBlockAt, dt: 0.033 });
     }
     assert.ok(perp.vz > 4.0, `Expected perpendicular entry redirected South (+Z), got vz=${perp.vz}`);
+});
+
+test('Open World generates deterministic infinite chunks with biomes, bedrock, delta saves, and 64-hop redstone', async () => {
+    const {
+        CHUNK_SIZE,
+        BIOME_LABELS,
+        getOpenWorldBiome,
+        getOpenWorldSurfaceY,
+        generateOpenWorldChunk
+    } = await import('../src/utils/openWorld.js');
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+
+    // 1. Storage key isolation for Open World mode
+    const owKeys = getModeStorageKeys(GAME_MODES.OPENWORLD);
+    assert.equal(owKeys.world, 'nizamcraft-save-openworld');
+    assert.equal(owKeys.player, 'nizamcraft-player-openworld');
+
+    // 2. Deterministic multi-biome terrain across a wide scan
+    const seenBiomes = new Set();
+    const seed = 424242;
+    for (let x = -400; x <= 400; x += 20) {
+        for (let z = -400; z <= 400; z += 20) {
+            const b = getOpenWorldBiome(seed, x, z);
+            assert.ok(BIOME_LABELS[b], `Unexpected biome: ${b}`);
+            seenBiomes.add(b);
+        }
+    }
+    assert.ok(seenBiomes.size >= 4, `Expected >= 4 distinct biomes across Open World, got ${[...seenBiomes]}`);
+    assert.equal(getOpenWorldBiome(seed, 0, 0), 'plains');
+    assert.equal(getOpenWorldSurfaceY(seed, 0, 0), 6);
+
+    const chunkA = generateOpenWorldChunk(seed, 5, -3, 24);
+    const chunkB = generateOpenWorldChunk(seed, 5, -3, 24);
+    assert.equal(chunkA.length, CHUNK_SIZE * 24 * CHUNK_SIZE);
+    assert.deepEqual(chunkA, chunkB, 'Expected chunk generation to be deterministic for same seed');
+
+    // 3. Infinite chunk streaming far from origin + delta persistence across unload & save/load
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    world.generateOpenWorld(seed);
+    assert.equal(world.isInfinite, true);
+    assert.equal(world.getBlockAt(0, 0, 0), 'bedrock');
+
+    world.updateChunksAround(500, -400, false);
+    assert.equal(world.getBlockAt(500, 0, -400), 'bedrock');
+    world.addBlock(500, 18, -400, 'diamond', true, true);
+    assert.equal(world.getBlockAt(500, 18, -400), 'diamond');
+
+    // Travel away so chunk unloads, then come back -> diamond edit still exists
+    world.updateChunksAround(-600, 600, false);
+    assert.equal(world.getBlockAt(500, 18, -400), null);
+    world.updateChunksAround(500, -400, false);
+    assert.equal(world.getBlockAt(500, 18, -400), 'diamond');
+
+    // Delta save & reload restores edits without storing entire terrain grid
+    assert.equal(world.save(owKeys.world), true);
+    const rawSaved = JSON.parse(globalThis.localStorage.getItem(owKeys.world));
+    assert.equal(rawSaved.infinite, true);
+    assert.equal(rawSaved.seed, seed);
+    assert.ok(rawSaved.deltas.length >= 1);
+
+    const reloaded = new World(scene);
+    assert.equal(reloaded.load(owKeys.world), true);
+    assert.equal(reloaded.isInfinite, true);
+    reloaded.updateChunksAround(500, -400, false);
+    assert.equal(reloaded.getBlockAt(500, 18, -400), 'diamond');
+
+    // 4. Redstone wire default reach now extends to 64 hops from the first powered wire (x=1 -> x=65 active, x=66 inactive)
+    const blocks = new Map();
+    const k = (x, y, z) => `${x},${y},${z}`;
+    blocks.set(k(0, 7, 0), 'lever_up_on');
+    for (let x = 1; x <= 66; x++) blocks.set(k(x, 7, 0), 'redstone');
+    const getAt = (x, y, z) => blocks.get(k(x, y, z)) || null;
+    assert.equal(isRedstoneWireActive(getAt, 65, 7, 0), true);
+    assert.equal(isRedstoneWireActive(getAt, 66, 7, 0), false);
 });

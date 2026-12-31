@@ -256,6 +256,9 @@ export class Player {
         this.onBeforeRespawn?.();
         let startX = 0;
         let startZ = 0;
+        if (this.world.isInfinite) {
+            this.world.updateChunksAround?.(0, 0, true);
+        }
         let topY = null;
         for (let y = this.world.height - 1; y >= 0; y--) {
             const b = this.world.getBlockAt(startX, y, startZ);
@@ -994,24 +997,26 @@ export class Player {
             nextPos.y = Math.min(nextPos.y, this.world.height + 6);
         }
 
-        const halfWidth = this.world.width / 2;
-        const halfDepth = this.world.depth / 2;
-        const boundaryBuffer = 0.35;
+        if (!this.world.isInfinite) {
+            const halfWidth = this.world.width / 2;
+            const halfDepth = this.world.depth / 2;
+            const boundaryBuffer = 0.35;
 
-        if (nextPos.x < -halfWidth + boundaryBuffer) {
-            nextPos.x = -halfWidth + boundaryBuffer;
-            this.velocity.x = 0;
-        } else if (nextPos.x > halfWidth - boundaryBuffer) {
-            nextPos.x = halfWidth - boundaryBuffer;
-            this.velocity.x = 0;
-        }
+            if (nextPos.x < -halfWidth + boundaryBuffer) {
+                nextPos.x = -halfWidth + boundaryBuffer;
+                this.velocity.x = 0;
+            } else if (nextPos.x > halfWidth - boundaryBuffer) {
+                nextPos.x = halfWidth - boundaryBuffer;
+                this.velocity.x = 0;
+            }
 
-        if (nextPos.z < -halfDepth + boundaryBuffer) {
-            nextPos.z = -halfDepth + boundaryBuffer;
-            this.velocity.z = 0;
-        } else if (nextPos.z > halfDepth - boundaryBuffer) {
-            nextPos.z = halfDepth - boundaryBuffer;
-            this.velocity.z = 0;
+            if (nextPos.z < -halfDepth + boundaryBuffer) {
+                nextPos.z = -halfDepth + boundaryBuffer;
+                this.velocity.z = 0;
+            } else if (nextPos.z > halfDepth - boundaryBuffer) {
+                nextPos.z = halfDepth - boundaryBuffer;
+                this.velocity.z = 0;
+            }
         }
 
         this.position.copy(nextPos);

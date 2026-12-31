@@ -2673,7 +2673,10 @@ const HORIZ_WIRE_DIRS = [
     { dx: 0, dz: -1 }
 ];
 
-export function isRedstoneWireActive(getBlockAt, x, y, z, maxHops = 15) {
+export const REDSTONE_MAX_HOPS = 64;
+export const POWERED_RAIL_MAX_HOPS = 64;
+
+export function isRedstoneWireActive(getBlockAt, x, y, z, maxHops = REDSTONE_MAX_HOPS) {
     if (normalizeBlockType(getBlockAt(x, y, z)) !== 'redstone') return false;
     const queue = [{ x, y, z, dist: 0 }];
     const visited = new Set([`${x},${y},${z}`]);
@@ -2720,7 +2723,7 @@ export function isMechanismPowered(getBlockAt, x, y, z) {
     return false;
 }
 
-export function isPoweredRailActive(getBlockAt, x, y, z, maxHops = 8) {
+export function isPoweredRailActive(getBlockAt, x, y, z, maxHops = POWERED_RAIL_MAX_HOPS) {
     const queue = [{ x, y, z, dist: 0 }];
     const visited = new Set([`${x},${y},${z}`]);
 
@@ -3094,6 +3097,7 @@ export function getEligibleSpawnTypes(settings, activeMobTypes = []) {
 
 export const GAME_MODES = {
     FREEPLAY: 'freeplay',
+    OPENWORLD: 'openworld',
     SURVIVAL: 'survival',
     SKYBLOCK: 'skyblock'
 };
@@ -3319,6 +3323,13 @@ export function getModeStorageKeys(mode, dimension = 'overworld') {
             world: `nizamcraft-save-skyblock${dimSuffix}`,
             player: 'nizamcraft-player-skyblock',
             chests: `nizamcraft-chests-skyblock${dimSuffix}`
+        };
+    }
+    if (mode === GAME_MODES.OPENWORLD) {
+        return {
+            world: `nizamcraft-save-openworld${dimSuffix}`,
+            player: 'nizamcraft-player-openworld',
+            chests: `nizamcraft-chests-openworld${dimSuffix}`
         };
     }
     return {

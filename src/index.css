@@ -271,6 +271,13 @@ body:not(.in-game) #pov-orbit-bar {
     color: #ffffa0;
 }
 
+.mode-pill-btn.openworld-active {
+    background: #0f766e;
+    color: #ffffa0;
+    border-color: var(--mc-border-black);
+    box-shadow: inset 2px 2px 0 #5eead4, inset -2px -3px 0 #0a4d47;
+}
+
 .mode-pill-btn.skyblock-active {
     background: var(--mc-sky);
     color: #ffffff;
@@ -668,6 +675,11 @@ body:not(.in-game) #pov-orbit-bar {
 #oneblock-badge.skyblock-mode {
     border-color: #1f6b8e;
     color: #9be7ff;
+}
+
+#oneblock-badge.openworld-mode {
+    border-color: #0d9488;
+    color: #99f6e4;
 }
 
 #dimension-badge {

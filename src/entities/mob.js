@@ -2345,6 +2345,7 @@ export class WitherSkeleton extends Mob {
 
         swordGroup.position.set(0.22, -0.02, 0.45);
         armGroup.add(swordGroup);
+        this.swordGroup = swordGroup;
         this.mesh.add(armGroup);
         this.arms = armGroup;
 

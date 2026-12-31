@@ -127,6 +127,8 @@ export class Player {
         this.characterSkin = 'steve';
         this._avatarInstance = null;
         this._avatarVisualHeight = 1.8;
+        this._avatarVisualWidth = 0.6;
+        this._avatarVisualDepth = 0.6;
         this.handMesh = null;
         this.avatarGroup = null;
         this.avatarHead = null;
@@ -134,6 +136,10 @@ export class Player {
         this.avatarRArm = null;
         this.avatarLLeg = null;
         this.avatarRLeg = null;
+        this._avatarHeldSlot = null;
+        this._avatarHeldItem = null;
+        this._avatarRightArm = null;
+        this._avatarLeftArm = null;
         this.avatarWalkPhase = 0;
         this.hunger = 20;
         this.maxHunger = 20;
@@ -483,6 +489,11 @@ export class Player {
                 // Measure inside an isolated origin group so avatarGroup's world Y/rotation never corrupts Box3 grounding
                 const measureRoot = new THREE.Group();
                 const inst = new MobClass(0, 0, 0, measureRoot, this.world, mockGame);
+                // Strip hardcoded NPC weapons so player skin always reflects the active hotbar item
+                if (inst.swordGroup) {
+                    inst.swordGroup.parent?.remove(inst.swordGroup);
+                    inst.swordGroup = null;
+                }
                 inst.mesh.position.set(0, 0, 0);
                 inst.mesh.rotation.set(0, 0, 0);
                 inst.mesh.scale.set(1, 1, 1);
@@ -509,11 +520,15 @@ export class Player {
                 inst.scene = this.avatarGroup;
 
                 this._avatarVisualHeight = Math.max(0.8, vertMax * scale);
+                this._avatarVisualWidth = Math.max(0.6, size.x * scale);
+                this._avatarVisualDepth = Math.max(0.6, size.z * scale);
                 this.thirdPersonDistance = Math.max(3.6, Math.min(5.6, this._avatarVisualHeight * 1.48));
                 this._avatarInstance = inst;
             } else {
                 this._buildDefaultSteveAvatar(this.avatarGroup);
                 this._avatarVisualHeight = 1.8;
+                this._avatarVisualWidth = 0.6;
+                this._avatarVisualDepth = 0.6;
                 this.thirdPersonDistance = 3.6;
             }
             if (this.position) {
@@ -525,6 +540,7 @@ export class Player {
                 this._smoothCamDist = Math.max(this._smoothCamDist, 1.0);
                 if (this.handContainer) this.handContainer.visible = false;
             }
+            this._setupAvatarHands();
         }
 
         this.characterSkin = skinType;
@@ -1052,13 +1068,13 @@ export class Player {
                     inst.lLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
                     inst.rLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
                 }
-                if (inst.lArm && inst.rArm) {
-                    inst.lArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
+                if (this._avatarLeftArm && this._avatarRightArm) {
+                    this._avatarLeftArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
                     if (this.isSwinging) {
                         const progress = this.swingTimer / this.swingDuration;
-                        inst.rArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
+                        this._avatarRightArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
                     } else {
-                        inst.rArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+                        this._avatarRightArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
                     }
                 }
                 if (inst.flLeg && inst.frLeg && inst.blLeg && inst.brLeg) {
@@ -1098,13 +1114,13 @@ export class Player {
                     this.avatarLLeg.rotation.x = this.isFlying ? 0.18 + swing * 0.4 : swing;
                     this.avatarRLeg.rotation.x = this.isFlying ? 0.18 - swing * 0.4 : -swing;
                 }
-                if (this.avatarLArm && this.avatarRArm) {
-                    this.avatarLArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
+                if (this._avatarLeftArm && this._avatarRightArm) {
+                    this._avatarLeftArm.rotation.x = this.isFlying ? -0.35 + swing * 0.3 : -swing * 0.85;
                     if (this.isSwinging) {
                         const progress = this.swingTimer / this.swingDuration;
-                        this.avatarRArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
+                        this._avatarRightArm.rotation.x = -Math.sin(progress * Math.PI) * 1.4 - 0.35;
                     } else {
-                        this.avatarRArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
+                        this._avatarRightArm.rotation.x = this.isFlying ? -0.35 - swing * 0.3 : swing * 0.85;
                     }
                 }
             }
@@ -1407,7 +1423,86 @@ export class Player {
         this._buildDefaultSteveAvatar(group);
         group.visible = isThirdPersonCamera(this.cameraMode);
         this.avatarGroup = group;
+        this._setupAvatarHands();
         scene.add(group);
+    }
+
+    _setupAvatarHands() {
+        if (this._avatarHeldItem) {
+            this._avatarHeldSlot?.remove(this._avatarHeldItem);
+            this.disposeHeldObject(this._avatarHeldItem);
+            this._avatarHeldItem = null;
+        }
+        if (this._avatarHeldSlot?.parent) {
+            this._avatarHeldSlot.parent.remove(this._avatarHeldSlot);
+        }
+        this._avatarHeldSlot = null;
+        this._avatarRightArm = null;
+        this._avatarLeftArm = null;
+        if (!this.avatarGroup) return;
+
+        const inst = this._avatarInstance;
+        const armA = inst ? inst.lArm : this.avatarLArm;
+        const armB = inst ? inst.rArm : this.avatarRArm;
+
+        // Avatars face +Z, so anatomical RIGHT hand is at smaller X (negative X) and LEFT is at positive X
+        if (armA && armB && armA.position && armB.position) {
+            if (armA.position.x <= armB.position.x) {
+                this._avatarRightArm = armA;
+                this._avatarLeftArm = armB;
+            } else {
+                this._avatarRightArm = armB;
+                this._avatarLeftArm = armA;
+            }
+        }
+
+        const slot = new THREE.Group();
+        // Flip Y by PI so items whose front points -Z in POV 1 point forward +Z with the avatar
+        slot.rotation.y = Math.PI;
+
+        if (this._avatarRightArm) {
+            let handY = -0.58;
+            if (this._avatarRightArm.children?.length > 0) {
+                let minY = Infinity;
+                for (const child of this._avatarRightArm.children) {
+                    if (child.isMesh && child.geometry) {
+                        child.geometry.computeBoundingBox?.();
+                        const bb = child.geometry.boundingBox;
+                        if (bb) minY = Math.min(minY, child.position.y + bb.min.y);
+                    }
+                }
+                if (Number.isFinite(minY) && minY < 0) handY = minY + 0.08;
+            }
+            slot.position.set(0, handY, 0.16);
+            this._avatarRightArm.add(slot);
+        } else {
+            const halfW = (this._avatarVisualWidth || 0.6) * 0.5;
+            const halfD = (this._avatarVisualDepth || 0.6) * 0.5;
+            slot.position.set(
+                -Math.min(1.25, halfW + 0.16),
+                Math.min(1.45, (this._avatarVisualHeight || 1.8) * 0.48),
+                Math.min(1.35, halfD * 0.7 + 0.20)
+            );
+            this.avatarGroup.add(slot);
+        }
+
+        this._avatarHeldSlot = slot;
+        this._syncAvatarHeldItem();
+    }
+
+    _syncAvatarHeldItem() {
+        if (!this._avatarHeldSlot) return;
+        if (this._avatarHeldItem) {
+            this._avatarHeldSlot.remove(this._avatarHeldItem);
+            this.disposeHeldObject(this._avatarHeldItem);
+            this._avatarHeldItem = null;
+        }
+        if (!this._heldItemType) return;
+        const built = this._createHeldItemMesh(this._heldItemType, this._heldItemEnchanted, 'third');
+        if (built?.mesh) {
+            this._avatarHeldItem = built.mesh;
+            this._avatarHeldSlot.add(built.mesh);
+        }
     }
 
     _buildDefaultSteveAvatar(group) {
@@ -1510,12 +1605,25 @@ export class Player {
         this.drillBitMesh = null;
         this._equipAnim = 1.0;
 
-        if (!nextType) return;
-        type = nextType;
-        isEnchanted = nextEnch;
+        if (nextType) {
+            const built = this._createHeldItemMesh(nextType, nextEnch, 'first');
+            if (built?.mesh) {
+                this.heldItem = built.mesh;
+                this.drillBitMesh = built.drillBit || null;
+                this.handContainer.add(this.heldItem);
+            }
+        }
+        this._syncAvatarHeldItem();
+    }
 
+    _createHeldItemMesh(type, isEnchanted = false, mode = 'first') {
         const glintEmissive = isEnchanted ? new THREE.Color(0x9d4edd) : new THREE.Color(0x000000);
         const glintIntensity = isEnchanted ? 0.55 : 0;
+        let heldMesh = null;
+        let drillBit = null;
+        let kind = 'item';
+        let firstPos = [-0.06, 0.14, -0.08];
+        let firstRot = [0.2, 0.4, 0.1];
 
         if (type === 'bow') {
             const group = new THREE.Group();
@@ -1563,11 +1671,10 @@ export class Player {
             stock.position.set(0, -0.01, 0.11);
 
             group.add(receiver, barrel, muzzle, hazardBand, uraniumCore, scopeRail, scopeLens, grip, stock);
-            this.heldItem = group;
-            this.heldItem.scale.setScalar(2.4);
-            this.heldItem.position.set(-0.06, 0.16, -0.08);
-            this.heldItem.rotation.set(0.05, 0.08, 0);
-            this.handContainer.add(this.heldItem);
+            heldMesh = group;
+            kind = 'tool';
+            firstPos = [-0.06, 0.16, -0.08];
+            firstRot = [0.05, 0.08, 0];
         } else if (type.startsWith('sword_')) {
             const group = new THREE.Group();
             const matColor = type.includes('diamond')
@@ -1592,11 +1699,10 @@ export class Player {
             grip.position.set(0, -0.05, 0);
 
             group.add(blade, guard, grip);
-            this.heldItem = group;
-            this.heldItem.scale.setScalar(2.4);
-            this.heldItem.position.set(-0.06, 0.18, -0.08);
-            this.heldItem.rotation.set(-0.35, 0.3, 0);
-            this.handContainer.add(this.heldItem);
+            heldMesh = group;
+            kind = 'tool';
+            firstPos = [-0.06, 0.18, -0.08];
+            firstRot = [-0.35, 0.3, 0];
         } else if (type.startsWith('pickaxe_')) {
             const group = new THREE.Group();
             const matColor = type.includes('diamond')
@@ -1619,19 +1725,17 @@ export class Player {
             head.position.set(0, 0.12, 0);
 
             group.add(stick, head);
-            this.heldItem = group;
-            this.heldItem.scale.setScalar(2.4);
-            this.heldItem.position.set(-0.06, 0.16, -0.08);
-            this.heldItem.rotation.set(-0.3, 0.35, 0);
-            this.handContainer.add(this.heldItem);
+            heldMesh = group;
+            kind = 'tool';
+            firstPos = [-0.06, 0.16, -0.08];
+            firstRot = [-0.3, 0.35, 0];
         } else if (type === 'stick') {
             const stickMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
             const stick = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.17, 0.016), stickMat);
-            this.heldItem = stick;
-            this.heldItem.scale.setScalar(2.4);
-            this.heldItem.position.set(-0.06, 0.16, -0.08);
-            this.heldItem.rotation.set(-0.35, 0.25, 0.2);
-            this.handContainer.add(this.heldItem);
+            heldMesh = stick;
+            kind = 'tool';
+            firstPos = [-0.06, 0.16, -0.08];
+            firstRot = [-0.35, 0.25, 0.2];
         } else if (type === 'golden_apple') {
             const appleGroup = new THREE.Group();
             const fruit = new THREE.Mesh(
@@ -1649,29 +1753,20 @@ export class Player {
             );
             leaf.position.set(0.02, 0.055, 0);
             appleGroup.add(fruit, stem, leaf);
-            this.heldItem = appleGroup;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.18, 0.38, 0.08);
-            this.handContainer.add(this.heldItem);
+            heldMesh = appleGroup;
+            firstRot = [0.18, 0.38, 0.08];
         } else if (type === 'coal') {
-            this.heldItem = new THREE.Mesh(
+            heldMesh = new THREE.Mesh(
                 new THREE.BoxGeometry(0.075, 0.065, 0.06),
                 new THREE.MeshLambertMaterial({ color: 0x262626 })
             );
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.2, 0.4, 0.15);
-            this.handContainer.add(this.heldItem);
+            firstRot = [0.2, 0.4, 0.15];
         } else if (type === 'iron_ingot' || type === 'gold_ingot') {
-            this.heldItem = new THREE.Mesh(
+            heldMesh = new THREE.Mesh(
                 new THREE.BoxGeometry(0.095, 0.036, 0.055),
                 new THREE.MeshLambertMaterial({ color: type === 'gold_ingot' ? 0xfbbf24 : 0xe2e8f0 })
             );
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.2, 0.45, 0.1);
-            this.handContainer.add(this.heldItem);
+            firstRot = [0.2, 0.45, 0.1];
         } else if (
             type.startsWith('helmet_') ||
             type.startsWith('chestplate_') ||
@@ -1691,19 +1786,12 @@ export class Player {
                 : (type.startsWith('chestplate_')
                     ? [0.10, 0.10, 0.05]
                     : (type.startsWith('leggings_') ? [0.085, 0.10, 0.045] : [0.09, 0.055, 0.075]));
-            this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(armorDims[0], armorDims[1], armorDims[2]), armorMat);
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.18, 0.42, 0.08);
-            this.handContainer.add(this.heldItem);
+            heldMesh = new THREE.Mesh(new THREE.BoxGeometry(armorDims[0], armorDims[1], armorDims[2]), armorMat);
+            firstRot = [0.18, 0.42, 0.08];
         } else if (type === 'lapis') {
             const lapisMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
-            const gem = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.025), lapisMat);
-            this.heldItem = gem;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.2, 0.4, 0.15);
-            this.handContainer.add(this.heldItem);
+            heldMesh = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.025), lapisMat);
+            firstRot = [0.2, 0.4, 0.15];
         } else if (type === 'book' || type === 'enchanted_book') {
             const group = new THREE.Group();
             const coverMat = new THREE.MeshLambertMaterial({
@@ -1717,11 +1805,8 @@ export class Player {
             pages.position.set(0.004, 0, 0);
             group.add(cover, pages);
 
-            this.heldItem = group;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.25, 0.45, 0.1);
-            this.handContainer.add(this.heldItem);
+            heldMesh = group;
+            firstRot = [0.25, 0.45, 0.1];
         } else if (type === 'eye_of_ender') {
             const eyeMat = new THREE.MeshLambertMaterial({
                 map: textures.eyeOfEnder,
@@ -1729,11 +1814,8 @@ export class Player {
                 emissiveIntensity: 0.65
             });
             const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.065), eyeMat);
-            this.heldItem = eyeMesh;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.25, 0.45, 0.15);
-            this.handContainer.add(this.heldItem);
+            heldMesh = eyeMesh;
+            firstRot = [0.25, 0.45, 0.15];
         } else if (type === 'hand_drill') {
             const drillGroup = new THREE.Group();
             const bodyMat = new THREE.MeshLambertMaterial({
@@ -1762,14 +1844,13 @@ export class Player {
             const bitTip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.06), chuckMat);
             bitTip.position.set(0, 0, -0.055);
             bitGroup.add(bitBase, bitTip);
-            this.drillBitMesh = bitGroup;
+            drillBit = bitGroup;
 
             drillGroup.add(body, handle, chuck, bitGroup);
-            this.heldItem = drillGroup;
-            this.heldItem.scale.setScalar(2.4);
-            this.heldItem.position.set(-0.06, 0.16, -0.08);
-            this.heldItem.rotation.set(0.08, 0.1, 0);
-            this.handContainer.add(this.heldItem);
+            heldMesh = drillGroup;
+            kind = 'tool';
+            firstPos = [-0.06, 0.16, -0.08];
+            firstRot = [0.08, 0.1, 0];
         } else if (type === 'minecart') {
             const cartGroup = new THREE.Group();
             const ironMat = new THREE.MeshLambertMaterial({ color: 0x8b95a5 });
@@ -1784,11 +1865,7 @@ export class Player {
             const right = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.04, 0.084), ironMat);
             right.position.set(0.034, 0.02, 0);
             cartGroup.add(base, front, back, left, right);
-            this.heldItem = cartGroup;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.2, 0.4, 0.1);
-            this.handContainer.add(this.heldItem);
+            heldMesh = cartGroup;
         } else if (type.startsWith('spawn_')) {
             const SPAWN_EGG_COLORS = {
                 spawn_irongolem: { shell: 0xdcdcdc, spot: 0x990000 },
@@ -1842,11 +1919,7 @@ export class Player {
             eggGroup.add(spot1, spot2);
             spotMat.dispose();
 
-            this.heldItem = eggGroup;
-            this.heldItem.scale.setScalar(2.3);
-            this.heldItem.position.set(-0.06, 0.14, -0.08);
-            this.heldItem.rotation.set(0.2, 0.4, 0.1);
-            this.handContainer.add(this.heldItem);
+            heldMesh = eggGroup;
         } else {
             const baseType = normalizeBlockType(type);
             const instMesh = this.world.instancedMeshMap.get(baseType);
@@ -1868,14 +1941,14 @@ export class Player {
                     lowerRail.position.set(0, -0.016, 0);
                     lowerRail.userData.sharedMaterial = true;
                     fenceGroup.add(lPost, rPost, upperRail, lowerRail);
-                    fenceGroup.scale.setScalar(3.2);
-                    this.heldItem = fenceGroup;
+                    heldMesh = fenceGroup;
+                    kind = 'thin';
                 } else if (baseType === 'wire') {
                     const wireMat = this.world.auxMeshMap.get('wire_panel')?.material || instMesh.material;
                     const geo = new THREE.BoxGeometry(0.016, 0.09, 0.095);
-                    this.heldItem = new THREE.Mesh(geo, wireMat);
-                    this.heldItem.scale.setScalar(3.2);
-                    this.heldItem.userData.sharedMaterial = true;
+                    heldMesh = new THREE.Mesh(geo, wireMat);
+                    heldMesh.userData.sharedMaterial = true;
+                    kind = 'thin';
                 } else {
                     const heldDims = {
                         rail: [0.35, 0.05, 0.35],
@@ -1887,25 +1960,35 @@ export class Player {
                         lever: [0.24, 0.14, 0.24]
                     }[baseType] || [0.36, 0.36, 0.36];
                     const geo = new THREE.BoxGeometry(heldDims[0], heldDims[1], heldDims[2]);
-                    this.heldItem = new THREE.Mesh(geo, instMesh.material);
-                    this.heldItem.userData.sharedMaterial = true;
+                    heldMesh = new THREE.Mesh(geo, instMesh.material);
+                    heldMesh.userData.sharedMaterial = true;
+                    kind = 'block';
                 }
-                this.heldItem.position.set(-0.08, 0.14, -0.06);
-                this.heldItem.rotation.set(0.18, Math.PI / 4, 0.04);
-                this.handContainer.add(this.heldItem);
+                firstPos = [-0.08, 0.14, -0.06];
+                firstRot = [0.18, Math.PI / 4, 0.04];
             } else {
                 const fallbackMat = new THREE.MeshLambertMaterial({
                     color: 0xd4d4d8,
                     emissive: glintEmissive,
                     emissiveIntensity: glintIntensity
                 });
-                this.heldItem = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), fallbackMat);
-                this.heldItem.scale.setScalar(2.3);
-                this.heldItem.position.set(-0.06, 0.14, -0.08);
-                this.heldItem.rotation.set(0.2, 0.4, 0.1);
-                this.handContainer.add(this.heldItem);
+                heldMesh = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), fallbackMat);
             }
         }
+
+        if (!heldMesh) return null;
+        if (mode === 'third') {
+            const thirdScale = kind === 'thin' ? 2.5 : (kind === 'tool' ? 2.1 : (kind === 'block' ? 0.78 : 1.9));
+            heldMesh.scale.setScalar(thirdScale);
+            heldMesh.position.set(0, 0, 0);
+            heldMesh.rotation.set(kind === 'tool' ? 0.15 : 0.12, kind === 'block' ? Math.PI / 4 : 0, 0);
+        } else {
+            const firstScale = kind === 'thin' ? 3.2 : (kind === 'tool' ? 2.4 : (kind === 'block' ? 1.0 : 2.3));
+            heldMesh.scale.setScalar(firstScale);
+            heldMesh.position.set(firstPos[0], firstPos[1], firstPos[2]);
+            heldMesh.rotation.set(firstRot[0], firstRot[1], firstRot[2]);
+        }
+        return { mesh: heldMesh, drillBit };
     }
 
     swing() {

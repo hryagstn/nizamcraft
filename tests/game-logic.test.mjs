@@ -2734,3 +2734,79 @@ test('POV 1 hand stays visible and renders every held item consistently without 
     assert.equal(p.handMesh.visible, true);
     assert.equal(p.heldItem, null);
 });
+
+test('POV 1, POV 2, and POV 3 hands stay synchronized on anatomical right arm with no NPC swords', async () => {
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Player } = await import('../src/player/player.js');
+    const { JJ, Mikey, Steve, WitherSkeleton, Pikachu, Chicken, EnderDragon } = await import('../src/entities/mob.js');
+
+    const scene = new THREE.Scene();
+    const handScene = new THREE.Scene();
+    const world = new World(scene);
+    const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 1000);
+
+    const p = Object.create(Player.prototype);
+    p.world = world;
+    p.camera = camera;
+    p.position = new THREE.Vector3(0, 7, 0);
+    p.cameraMode = 'third_back';
+    p._baseHandPos = new THREE.Vector3(0.58, -0.52, -1.02);
+    p._baseHandRot = new THREE.Euler(0, 0, 0);
+    p.heldItem = null;
+    p._heldItemType = undefined;
+    p._heldItemEnchanted = false;
+    p._avatarInstance = null;
+    p._avatarHeldSlot = null;
+    p._avatarHeldItem = null;
+    p._avatarRightArm = null;
+    p._avatarLeftArm = null;
+    p._avatarVisualHeight = 1.8;
+    p.avatarGroup = null;
+    p.showNotification = () => {};
+    p.initHand(scene, handScene);
+
+    // Start holding 'dirt' and verify both POV 1 and POV 2/3 hold it on anatomical RIGHT arm
+    p.updateHeldItem('dirt', false);
+    assert.ok(p.heldItem, 'Expected POV 1 holding dirt');
+    assert.ok(p._avatarHeldItem, 'Expected POV 2/3 avatar holding dirt');
+    assert.equal(p._avatarHeldSlot.parent, p._avatarRightArm);
+    assert.ok(p._avatarRightArm.position.x < 0, 'Expected anatomical right arm on negative X');
+
+    // Switch across biped, NPC sword-holders, and quadruped skins while holding 'dirt'
+    for (const [id, Cls, expectBiped] of [
+        ['jj', JJ, true],
+        ['mikey', Mikey, true],
+        ['steve', Steve, true],
+        ['witherskeleton', WitherSkeleton, false],
+        ['pikachu', Pikachu, false]
+    ]) {
+        p.setCharacterSkin(id, Cls, true);
+        assert.equal(p._avatarInstance.swordGroup ?? null, null, `Expected hardcoded NPC sword stripped for ${id}`);
+        assert.ok(p._avatarHeldItem, `Expected ${id} avatar to keep holding dirt after skin switch`);
+        assert.equal(p._avatarHeldItem.parent, p._avatarHeldSlot);
+        if (expectBiped) {
+            assert.ok(p._avatarRightArm, `Expected anatomical right arm detected for ${id}`);
+            assert.ok(p._avatarRightArm.position.x < 0, `Expected ${id} right arm on negative X (not left hand)`);
+            assert.equal(p._avatarHeldSlot.parent, p._avatarRightArm);
+        }
+    }
+
+    // Non-biped held slot scales dynamically with body width (clamped)
+    p.setCharacterSkin('chicken', Chicken, true);
+    const chickenSlotX = p._avatarHeldSlot.position.x;
+    assert.ok(p._avatarHeldItem, 'Expected Chicken holding dirt');
+    p.setCharacterSkin('enderdragon', EnderDragon, true);
+    const dragonSlotX = p._avatarHeldSlot.position.x;
+    assert.ok(p._avatarHeldItem, 'Expected EnderDragon holding dirt');
+    assert.ok(dragonSlotX < chickenSlotX, `Expected EnderDragon slot (${dragonSlotX}) further right than Chicken (${chickenSlotX})`);
+    assert.ok(dragonSlotX >= -1.25 && dragonSlotX <= -0.45, `Expected EnderDragon slot X clamped in [-1.25, -0.45], got ${dragonSlotX}`);
+
+    // Switching to sword updates both, clearing to null clears both
+    p.updateHeldItem('sword_diamond', true);
+    assert.ok(p.heldItem && p._avatarHeldItem, 'Expected sword synced to both POV 1 and POV 2/3');
+    p.updateHeldItem(null, false);
+    assert.equal(p.heldItem, null);
+    assert.equal(p._avatarHeldItem, null, 'Expected avatar hand emptied when hotbar slot is empty');
+    p._avatarInstance?.cleanupMesh?.();
+});

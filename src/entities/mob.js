@@ -2515,7 +2515,7 @@ export class Minecart extends Mob {
         }
     }
 
-    syncRider() {
+    syncRider(dt = 0) {
         if (!this.rider) return;
         this.rider.position.set(this.position.x, this.position.y + 0.35, this.position.z);
         this.rider.velocity.set(0, 0, 0);
@@ -2525,6 +2525,9 @@ export class Minecart extends Mob {
             this.position.y + 0.35 + this.rider.eyeHeight,
             this.position.z
         );
+        if (dt > 0) {
+            this.rider.updateCameraVisuals?.(dt, Math.hypot(this.velocity.x, this.velocity.z));
+        }
     }
 
     dismountRider() {
@@ -2563,6 +2566,7 @@ export class Minecart extends Mob {
                 ? isPoweredRailActive(this.world.boundGetBlockAt, rail.x, rail.y, rail.z)
                 : false;
 
+            const prevYaw = this.cartYaw;
             const step = stepMinecartOnRail({
                 x: this.position.x,
                 y: this.position.y,
@@ -2583,6 +2587,15 @@ export class Minecart extends Mob {
             this.cartPitch = THREE.MathUtils.lerp(this.cartPitch, step.pitch || 0, 0.35);
             this.cartBank = THREE.MathUtils.lerp(this.cartBank, step.bank || 0, 0.25);
             this.isGrounded = true;
+            if (this.rider && !step.bounced && Math.hypot(step.vx, step.vz) > 0.4 && this.rider.camera?.quaternion) {
+                const deltaYaw = ((this.cartYaw - prevYaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+                if (Math.abs(deltaYaw) > 0.0005 && Math.abs(deltaYaw) < 1.2) {
+                    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+                    euler.setFromQuaternion(this.rider.camera.quaternion);
+                    euler.y += deltaYaw;
+                    this.rider.camera.quaternion.setFromEuler(euler);
+                }
+            }
             if (step.bounced) {
                 sounds.playClickSound();
             }
@@ -2661,7 +2674,7 @@ export class Minecart extends Mob {
             camDir.set(Math.sin(this.cartYaw), 0, Math.cos(this.cartYaw));
         }
         const drive = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
-        this.riderInput = drive !== 0 ? { wishX: camDir.x * drive, wishZ: camDir.z * drive } : null;
+        this.riderInput = drive !== 0 ? { wishX: camDir.x * drive, wishZ: camDir.z * drive, throttle: drive } : null;
         this.update(dt);
     }
 }

@@ -2802,11 +2802,75 @@ test('POV 1, POV 2, and POV 3 hands stay synchronized on anatomical right arm wi
     assert.ok(dragonSlotX < chickenSlotX, `Expected EnderDragon slot (${dragonSlotX}) further right than Chicken (${chickenSlotX})`);
     assert.ok(dragonSlotX >= -1.25 && dragonSlotX <= -0.45, `Expected EnderDragon slot X clamped in [-1.25, -0.45], got ${dragonSlotX}`);
 
-    // Switching to sword updates both, clearing to null clears both
+    // Switch to sword updates both, clearing to null clears both
     p.updateHeldItem('sword_diamond', true);
     assert.ok(p.heldItem && p._avatarHeldItem, 'Expected sword synced to both POV 1 and POV 2/3');
     p.updateHeldItem(null, false);
     assert.equal(p.heldItem, null);
     assert.equal(p._avatarHeldItem, null, 'Expected avatar hand emptied when hotbar slot is empty');
     p._avatarInstance?.cleanupMesh?.();
+});
+
+test('minecart keeps momentum around 5x5 rollercoaster turns while holding W, on powered corner entry, and on perpendicular rails', () => {
+    const blocks = new Map();
+    const key = (x, y, z) => `${x},${y},${z}`;
+    const getBlockAt = (x, y, z) => blocks.get(key(x, y, z)) || null;
+
+    // 1. 5x5 rectangular rollercoaster loop while holding W with fixed North camera (wishZ = -1)
+    for (let x = 0; x <= 4; x++) {
+        blocks.set(key(x, 7, 0), 'rail_ew');
+        blocks.set(key(x, 7, 4), 'rail_ew');
+    }
+    for (let z = 0; z <= 4; z++) {
+        blocks.set(key(0, 7, z), 'rail_ns');
+        blocks.set(key(4, 7, z), 'rail_ns');
+    }
+    blocks.set(key(0, 7, 0), 'rail_se');
+    blocks.set(key(4, 7, 0), 'rail_sw');
+    blocks.set(key(4, 7, 4), 'rail_nw');
+    blocks.set(key(0, 7, 4), 'rail_ne');
+
+    let loop = { x: 0, y: 6.56, z: 3, vx: 0, vz: -5.0, yaw: Math.PI };
+    const cornersVisited = new Set();
+    let minSpeed = Infinity;
+    for (let i = 0; i < 160; i++) {
+        const r = findRailAtCartPos(getBlockAt, loop.x, loop.y, loop.z);
+        assert.ok(r, `Derailed on 5x5 rollercoaster loop at step ${i}`);
+        if (['se', 'sw', 'nw', 'ne'].includes(r.shape)) cornersVisited.add(r.shape);
+        loop = stepMinecartOnRail({
+            ...loop,
+            rail: r,
+            isPowered: false,
+            riderInput: { wishX: 0, wishZ: -1, throttle: 1 },
+            getBlockAt,
+            dt: 0.033
+        });
+        minSpeed = Math.min(minSpeed, Math.hypot(loop.vx, loop.vz));
+    }
+    assert.equal(cornersVisited.size, 4, `Expected all 4 corners visited, got ${[...cornersVisited]}`);
+    assert.ok(minSpeed > 3.5, `Expected cart never to stall on turns while holding W, minSpeed=${minSpeed}`);
+
+    // 2. Crossing from normal rail into active powered corner mid-frame does not brake
+    blocks.set(key(0, 7, 0), 'powered_rail_se_on');
+    blocks.set(key(-1, 7, 0), 'lever_up_on');
+    const enterPwr = stepMinecartOnRail({
+        x: 0, y: 6.56, z: 0.55, vx: 0, vz: -6.0, yaw: Math.PI,
+        rail: findRailAtCartPos(getBlockAt, 0, 6.56, 0.55),
+        isPowered: false,
+        getBlockAt,
+        dt: 0.04
+    });
+    assert.ok(Math.hypot(enterPwr.vx, enterPwr.vz) >= 5.95, `Expected no phantom brake on active powered corner entry, got ${Math.hypot(enterPwr.vx, enterPwr.vz)}`);
+
+    // 3. Entering a perpendicular straight rail redirects momentum along the open track instead of stopping
+    blocks.clear();
+    blocks.set(key(0, 7, 0), 'rail_ew');
+    blocks.set(key(1, 7, 0), 'rail_ns');
+    blocks.set(key(1, 7, 1), 'rail_ns');
+    let perp = { x: 0.45, y: 6.56, z: 0, vx: 6.0, vz: 0, yaw: Math.PI / 2 };
+    for (let i = 0; i < 6; i++) {
+        const r = findRailAtCartPos(getBlockAt, perp.x, perp.y, perp.z);
+        perp = stepMinecartOnRail({ ...perp, rail: r, isPowered: false, getBlockAt, dt: 0.033 });
+    }
+    assert.ok(perp.vz > 4.0, `Expected perpendicular entry redirected South (+Z), got vz=${perp.vz}`);
 });

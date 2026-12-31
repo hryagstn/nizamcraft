@@ -2183,8 +2183,31 @@ function stepMinecartSubstep({
         const tx = -Math.sin(theta);
         const tz = Math.cos(theta);
         let tSpeed = vx * tx + vz * tz;
+        const inSpeed = Math.hypot(vx, vz);
+        if (inSpeed > 0.35 && Math.abs(tSpeed) < 0.25) {
+            const toMax = Math.abs(theta - arc.tMin) <= Math.abs(theta - arc.tMax);
+            tSpeed = (toMax ? 1 : -1) * inSpeed * 0.92;
+        }
 
-        if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
+        if (riderInput && typeof riderInput.throttle === 'number' && riderInput.throttle !== 0) {
+            if (riderInput.throttle > 0) {
+                if (Math.abs(tSpeed) >= 0.35) {
+                    if (Math.abs(tSpeed) < 5.5) {
+                        tSpeed += Math.sign(tSpeed) * 5.8 * stepDt;
+                    }
+                } else {
+                    const wishDot = (riderInput.wishX || 0) * tx + (riderInput.wishZ || 0) * tz;
+                    const wishSign = Math.abs(wishDot) > 0.1 ? Math.sign(wishDot) : 1;
+                    tSpeed += wishSign * 5.5 * stepDt;
+                }
+            } else if (Math.abs(tSpeed) >= 0.35) {
+                const brake = Math.min(Math.abs(tSpeed), 9.0 * stepDt);
+                tSpeed -= Math.sign(tSpeed) * brake;
+            } else {
+                const wishDot = (riderInput.wishX || 0) * tx + (riderInput.wishZ || 0) * tz;
+                if (Math.abs(wishDot) > 0.15) tSpeed += Math.sign(wishDot) * 5.5 * stepDt;
+            }
+        } else if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
             const wishDot = (riderInput.wishX || 0) * tx + (riderInput.wishZ || 0) * tz;
             if (Math.abs(wishDot) > 0.2) {
                 const wishSign = Math.sign(wishDot);
@@ -2363,8 +2386,33 @@ function stepMinecartSubstep({
     const ax = isEastWest ? 1 : 0;
     const az = isEastWest ? 0 : 1;
     let vAxis = vx * ax + vz * az;
+    const inSpeed = Math.hypot(vx, vz);
+    if (inSpeed > 0.35 && Math.abs(vAxis) < 0.25 && getBlockAt) {
+        const posOpen = hasConnectingRailAt(getBlockAt, rx + ax, ry, rz + az) && !isSolidBlock(getBlockAt(rx + ax, ry, rz + az));
+        const negOpen = hasConnectingRailAt(getBlockAt, rx - ax, ry, rz - az) && !isSolidBlock(getBlockAt(rx - ax, ry, rz - az));
+        const redirectSign = (negOpen && !posOpen) ? -1 : 1;
+        vAxis = redirectSign * inSpeed * 0.92;
+    }
 
-    if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
+    if (riderInput && typeof riderInput.throttle === 'number' && riderInput.throttle !== 0) {
+        if (riderInput.throttle > 0) {
+            if (Math.abs(vAxis) >= 0.35) {
+                if (Math.abs(vAxis) < 5.5) {
+                    vAxis += Math.sign(vAxis) * 5.8 * stepDt;
+                }
+            } else {
+                const wishDot = (riderInput.wishX || 0) * ax + (riderInput.wishZ || 0) * az;
+                const wishSign = Math.abs(wishDot) > 0.1 ? Math.sign(wishDot) : 1;
+                vAxis += wishSign * 5.5 * stepDt;
+            }
+        } else if (Math.abs(vAxis) >= 0.35) {
+            const brake = Math.min(Math.abs(vAxis), 9.0 * stepDt);
+            vAxis -= Math.sign(vAxis) * brake;
+        } else {
+            const wishDot = (riderInput.wishX || 0) * ax + (riderInput.wishZ || 0) * az;
+            if (Math.abs(wishDot) > 0.15) vAxis += Math.sign(wishDot) * 5.5 * stepDt;
+        }
+    } else if (riderInput && (riderInput.wishX || riderInput.wishZ)) {
         const wishDot = (riderInput.wishX || 0) * ax + (riderInput.wishZ || 0) * az;
         if (Math.abs(wishDot) > 0.2) {
             const wishSign = Math.sign(wishDot);
@@ -2490,6 +2538,10 @@ export function stepMinecartOnRail({
             if (!nextRail) break;
             curRail = nextRail;
         }
+        const sameStartRail = curRail.x === rail.x && curRail.y === rail.y && curRail.z === rail.z;
+        const stepPowered = curRail.base === 'powered_rail'
+            ? (sameStartRail ? isPowered : Boolean(curRail.active || isPoweredRailActive(getBlockAt, curRail.x, curRail.y, curRail.z)))
+            : false;
         const res = stepMinecartSubstep({
             x: state.x,
             y: state.y,
@@ -2498,7 +2550,7 @@ export function stepMinecartOnRail({
             vz: state.vz,
             yaw: state.yaw,
             rail: curRail,
-            isPowered: curRail.base === 'powered_rail' ? isPowered : false,
+            isPowered: stepPowered,
             riderInput,
             getBlockAt,
             stepDt

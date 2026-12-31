@@ -820,9 +820,9 @@ export class Player {
 
             const drive = (this.keys.forward ? 1 : 0) - (this.keys.backward ? 1 : 0);
             this.ridingMinecart.riderInput = drive !== 0
-                ? { wishX: camDir.x * drive, wishZ: camDir.z * drive }
+                ? { wishX: camDir.x * drive, wishZ: camDir.z * drive, throttle: drive }
                 : null;
-            this.ridingMinecart.syncRider();
+            this.ridingMinecart.syncRider(dt);
             return;
         }
 

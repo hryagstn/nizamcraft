@@ -661,11 +661,22 @@ function updateDimensionBadgeUI() {
     }
 }
 
+const manualRailLocks = new Set();
+const RAIL_SHAPE_LABELS = {
+    ns: 'Lurus Utara-Selatan (NS)',
+    ew: 'Lurus Timur-Barat (EW)',
+    ne: 'Belok Utara-Timur (NE)',
+    nw: 'Belok Utara-Barat (NW)',
+    sw: 'Belok Selatan-Barat (SW)',
+    se: 'Belok Selatan-Timur (SE)'
+};
+
 function loadModeState(mode) {
     currentDimension = 'overworld';
     overworldReturnPos = null;
     portalChargeTimer = 0;
     portalCooldown = 0;
+    manualRailLocks.clear();
     gameRenderer.setDimensionTheme('overworld');
     const keys = getModeStorageKeys(mode, 'overworld');
     oneBlockMined = 0;
@@ -805,6 +816,7 @@ function handleReset() {
     game.arrows = [];
     game.chests = {};
     game.blockHits = {};
+    manualRailLocks.clear();
 
     craftGrid = Array(craftGridSize * craftGridSize).fill(null);
     player.ridingMinecart = null;
@@ -2146,6 +2158,9 @@ function breakSingleBlockAt(tx, ty, tz, mining, isSplash = false, suppressMeshUp
     }
 
     if (!blockDestroyed) return false;
+    if (isRailBlock(baseType)) {
+        manualRailLocks.delete(`${tx},${ty},${tz}`);
+    }
 
     if (baseType === 'piston') {
         const parsedPiston = parseBlockState(blockType);
@@ -2597,6 +2612,30 @@ function handleSecondaryAction() {
         }
     }
 
+    if (
+        isRailBlock(targetedBlockType) &&
+        (!blockToPlace || isRailBlock(blockToPlace) || blockToPlace === 'stick' || getEquipmentCategory(blockToPlace) !== null)
+    ) {
+        const parsedRail = parseBlockState(targetedBlockType);
+        const nextShape = cycleRailShape(
+            world.boundGetBlockAt,
+            targetPos.x,
+            targetPos.y,
+            targetPos.z,
+            parsedRail.shape,
+            true
+        );
+        const nextState = `${parsedRail.base}_${nextShape}${parsedRail.base === 'powered_rail' && parsedRail.active ? '_on' : ''}`;
+        if (nextState !== targetedBlockType) {
+            manualRailLocks.add(`${targetPos.x},${targetPos.y},${targetPos.z}`);
+            world.addBlock(targetPos.x, targetPos.y, targetPos.z, nextState, true);
+            refreshRedstoneAround(targetPos.x, targetPos.y, targetPos.z);
+            sounds.playClickSound();
+            game.showNotification(`Arah rel dikunci: ${RAIL_SHAPE_LABELS[nextShape] || nextShape.toUpperCase()}`);
+        }
+        return;
+    }
+
     if (!blockToPlace) {
         sounds.playClickSound();
         return;
@@ -2617,26 +2656,6 @@ function handleSecondaryAction() {
         syncLaserBeams();
         sounds.playClickSound();
         game.showNotification(`Arah Laser diubah (${nextFacing.toUpperCase()})`);
-        return;
-    }
-
-    if (isRailBlock(targetedBlockType) && (isRailBlock(blockToPlace) || getEquipmentCategory(blockToPlace) !== null)) {
-        const parsedRail = parseBlockState(targetedBlockType);
-        const nextShape = cycleRailShape(
-            world.boundGetBlockAt,
-            targetPos.x,
-            targetPos.y,
-            targetPos.z,
-            parsedRail.shape,
-            true
-        );
-        const nextState = `${parsedRail.base}_${nextShape}${parsedRail.base === 'powered_rail' && parsedRail.active ? '_on' : ''}`;
-        if (nextState !== targetedBlockType) {
-            world.addBlock(targetPos.x, targetPos.y, targetPos.z, nextState, true);
-            refreshRedstoneAround(targetPos.x, targetPos.y, targetPos.z);
-            sounds.playClickSound();
-            game.showNotification(`Arah rel diubah (${nextShape.toUpperCase()})`);
-        }
         return;
     }
 
@@ -4513,6 +4532,10 @@ function updateRailNetworkAround(cx, cy, cz, radius = 1) {
 
                 const parsed = parseBlockState(raw);
                 const nextShape = computeRailShape(world.boundGetBlockAt, x, y, z, true, parsed.shape);
+                // Preserve manually rotated rollercoaster curves unless an adjacent elevated rail requires a slope
+                if (manualRailLocks.has(`${x},${y},${z}`) && !nextShape.startsWith('asc_')) {
+                    continue;
+                }
                 let nextType = `${parsed.base}_${nextShape}`;
                 if (parsed.base === 'powered_rail' && parsed.active) {
                     nextType += '_on';

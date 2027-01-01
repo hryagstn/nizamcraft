@@ -2130,7 +2130,7 @@ function breakSingleBlockAt(tx, ty, tz, mining, isSplash = false, suppressMeshUp
     if (!isBreakableBlock(baseType)) {
         if (!isSplash) {
             sounds.playClickSound();
-            game.showNotification('Bedrock tidak bisa dihancurkan!');
+            game.showNotification('Bedrock tidak bisa digali! Gunakan ledakan TNT untuk menghancurkannya.');
         }
         return false;
     }

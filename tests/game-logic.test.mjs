@@ -2395,6 +2395,20 @@ test('Bedrock, Bedrock Generator, Lapis Lazuli blocks, 3rd-person POV, and Flyin
     world.tickLiquids();
     assert.equal(world.getBlockAt(12, 7, 8), 'obsidian');
 
+    // TNT explosion destroys bedrock while obsidian resists TNT and manual dig stays blocked
+    const { PrimedTNT } = await import('../src/entities/tnt.js');
+    const tntGame = { particles: [], tnts: [], mobs: [], player: null };
+    world.addBlock(0, 7, 0, 'bedrock', true);
+    world.addBlock(1, 7, 0, 'obsidian', true);
+    new PrimedTNT(0, 8, 0, scene, world, tntGame).explode();
+    assert.equal(world.getBlockAt(0, 7, 0), null);
+    assert.equal(world.getBlockAt(1, 7, 0), 'obsidian');
+    assert.equal(isBreakableBlock('bedrock'), false);
+    for (const p of tntGame.particles) {
+        scene.remove(p.mesh);
+        p.material?.dispose();
+    }
+
     // Player flying, cameraMode toggle, and getEyePosition contract
     assert.equal(typeof Player.prototype.toggleFlying, 'function');
     assert.equal(typeof Player.prototype.toggleCameraMode, 'function');

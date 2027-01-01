@@ -156,7 +156,7 @@ export class PrimedTNT {
                         if (!this.game.tnts) this.game.tnts = [];
                         this.game.tnts.push(primedTnt);
                         blocksChanged = true;
-                    } else if (baseType !== 'obsidian' && baseType !== 'bedrock') {
+                    } else if (baseType !== 'obsidian') {
                         this.world.removeBlock(tx, ty, tz, true, true);
                         blocksChanged = true;
                     }

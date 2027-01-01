@@ -25,6 +25,7 @@ import {
     SEA_BEACH_START_Z,
     SEA_START_Z,
     isSolidBlock,
+    resolveSpawnEggTarget,
     isBreakableBlock,
     entityOverlapsBlock,
     collectUnsupportedGravityBlocks,
@@ -1843,6 +1844,13 @@ function syncContextualHUD(target) {
         isCartPrompt = true;
     }
 
+    if (!promptText) {
+        const activeItem = getActiveHeldItem()?.type || selectedBlockType;
+        if (activeItem?.startsWith('spawn_')) {
+            promptText = `[Klik Kiri/Kanan] Lempar ${getItemName(activeItem)}`;
+        }
+    }
+
     const nextSecondaryIcon = isCartPrompt ? 'cart' : (isInteractive ? 'hand' : 'box');
     if (nextSecondaryIcon !== lastSecondaryIconName && mobileSecondaryIcon) {
         mobileSecondaryIcon.innerHTML = svgIcon(nextSecondaryIcon, 20);
@@ -2404,9 +2412,36 @@ function handleGolemSpawn(type, x, y, z) {
     return true;
 }
 
+function throwSpawnEgg(eggType, target) {
+    if (!eggType || !eggType.startsWith('spawn_')) return false;
+    if (isSurvivalRulesMode()) {
+        sounds.playClickSound();
+        return true;
+    }
+    let blockHit = null;
+    if (target?.type === 'block') {
+        blockHit = { position: target.targetPos, normal: target.normal };
+    } else {
+        player.getEyePosition(eyeOriginVec);
+        camera.getWorldDirection(lookDirVec);
+        blockHit = world.raycastBlock(eyeOriginVec, lookDirVec, 14.0);
+    }
+    const spawnPos = resolveSpawnEggTarget(world.boundGetBlockAt, eyeOriginVec, lookDirVec, blockHit, {
+        throwDistance: 3.5,
+        worldHeight: world.height
+    });
+    heldMouseButton = null;
+    return handleGolemSpawn(eggType, spawnPos.x, spawnPos.y, spawnPos.z);
+}
+
 function handlePrimaryAction() {
     player.swing();
     const target = updateTargeting();
+    const activeItemType = getActiveHeldItem()?.type || selectedBlockType;
+    if (activeItemType?.startsWith('spawn_') && target?.type !== 'mob') {
+        throwSpawnEgg(activeItemType, target);
+        return;
+    }
     if (!target) {
         sounds.playClickSound();
         return;
@@ -2520,7 +2555,12 @@ function handleSecondaryAction() {
             openEnchantMenu();
             return;
         }
-        if ((held ? held.type : selectedBlockType) === 'eye_of_ender') {
+        const activePlaceType = held ? held.type : selectedBlockType;
+        if (activePlaceType?.startsWith('spawn_')) {
+            throwSpawnEgg(activePlaceType, null);
+            return;
+        }
+        if (activePlaceType === 'eye_of_ender') {
             sounds.playClickSound();
             game.showNotification('Arahkan Mata Ender ke End Portal Frame untuk mengaktifkan portal!');
             return;
@@ -2724,6 +2764,11 @@ function handleSecondaryAction() {
         return;
     }
 
+    if (blockToPlace.startsWith('spawn_')) {
+        throwSpawnEgg(blockToPlace, target);
+        return;
+    }
+
     const buildX = Math.round(targetPos.x + normal.x);
     const buildY = Math.round(targetPos.y + normal.y);
     const buildZ = Math.round(targetPos.z + normal.z);
@@ -2749,14 +2794,6 @@ function handleSecondaryAction() {
             sounds.playClickSound();
             return;
         }
-        if (blockToPlace.startsWith('spawn_')) {
-            sounds.playClickSound();
-            return;
-        }
-    }
-
-    if (blockToPlace.startsWith('spawn_') && handleGolemSpawn(blockToPlace, buildX, buildY, buildZ)) {
-        return;
     }
 
     let finalBlockState = blockToPlace;

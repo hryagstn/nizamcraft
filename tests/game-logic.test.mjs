@@ -7,6 +7,7 @@ import {
     normalizeBlockType,
     parseBlockState,
     isSolidBlock,
+    resolveSpawnEggTarget,
     PASSABLE_BLOCKS,
     TALL_BARRIER_BLOCKS,
     canBarrierConnectTo,
@@ -2954,4 +2955,76 @@ test('Open World generates deterministic infinite chunks with biomes, bedrock, d
     const getAt = (x, y, z) => blocks.get(k(x, y, z)) || null;
     assert.equal(isRedstoneWireActive(getAt, 65, 7, 0), true);
     assert.equal(isRedstoneWireActive(getAt, 66, 7, 0), false);
+});
+
+test('Spawn eggs resolve mid-air throws and spawned mobs stay near player in Open World', async () => {
+    // 1. resolveSpawnEggTarget places on hit face, snaps mid-air throws to surface + 1, and falls back over void
+    const hitPos = resolveSpawnEggTarget(
+        () => null,
+        { x: 0, y: 8, z: 0 },
+        { x: 0, y: 0, z: -1 },
+        { position: { x: 10, y: 6, z: -4 }, normal: { x: 0, y: 1, z: 0 } }
+    );
+    assert.deepEqual(hitPos, { x: 10, y: 7, z: -4 });
+
+    const surfaceGetAt = (x, y, z) => (x === 0 && z === -4 && y <= 6 ? 'grass' : null);
+    const snappedPos = resolveSpawnEggTarget(
+        surfaceGetAt,
+        { x: 0, y: 8, z: 0 },
+        { x: 0, y: -0.2, z: -1 },
+        null,
+        { throwDistance: 4, worldHeight: 24 }
+    );
+    assert.deepEqual(snappedPos, { x: 0, y: 7, z: -4 });
+
+    const fallbackPos = resolveSpawnEggTarget(
+        () => null,
+        { x: 5, y: 9, z: 5 },
+        { x: 1, y: 0, z: 0 },
+        null,
+        { throwDistance: 3.5, worldHeight: 24 }
+    );
+    assert.deepEqual(fallbackPos, { x: 9, y: 8, z: 5 });
+
+    // 2. Open World mobs spawned far from origin stay near (220, -180) instead of clamping to [-48, 48]
+    const THREE = await import('three');
+    const { World } = await import('../src/world/world.js');
+    const { Chicken, Pikachu, Enderman, EnderDragon } = await import('../src/entities/mob.js');
+
+    const scene = new THREE.Scene();
+    const world = new World(scene);
+    world.generateOpenWorld(7777);
+    world.updateChunksAround(220, -180, true);
+
+    const mockGame = {
+        mobs: [],
+        particles: [],
+        arrows: [],
+        player: { position: new THREE.Vector3(220, 10, -180), width: 0.6, height: 1.8, takeDamage() {} },
+        showNotification() {}
+    };
+
+    const chicken = new Chicken(220, 10, -180, scene, world, mockGame);
+    const pikachu = new Pikachu(221, 10, -180, scene, world, mockGame);
+    const enderman = new Enderman(222, 10, -180, scene, world, mockGame);
+    const dragon = new EnderDragon(220, 15, -180, scene, world, mockGame);
+    mockGame.mobs.push(chicken, pikachu, enderman, dragon);
+
+    for (let step = 0; step < 5; step++) {
+        for (const mob of mockGame.mobs) mob.update(0.05);
+    }
+    for (const mob of mockGame.mobs) {
+        assert.ok(
+            Math.hypot(mob.position.x - 220, mob.position.z - (-180)) < 45,
+            `Expected ${mob.type} to stay near Open World spawn (220, -180), got (${mob.position.x}, ${mob.position.z})`
+        );
+    }
+
+    enderman.teleportNear(220, -180, 3, 9);
+    assert.ok(
+        Math.hypot(enderman.position.x - 220, enderman.position.z - (-180)) < 25,
+        `Expected Enderman teleport to stay near (220, -180), got (${enderman.position.x}, ${enderman.position.z})`
+    );
+
+    for (const mob of mockGame.mobs) mob.cleanupMesh();
 });

@@ -492,15 +492,17 @@ export class Mob {
             this.velocity.y = 0;
         }
 
-        // Limit boundaries
-        const halfWidth = this.world.width / 2;
-        const halfDepth = this.world.depth / 2;
-        const buffer = 0.3;
-        
-        if (nextPos.x < -halfWidth + buffer) nextPos.x = -halfWidth + buffer;
-        if (nextPos.x > halfWidth - buffer) nextPos.x = halfWidth - buffer;
-        if (nextPos.z < -halfDepth + buffer) nextPos.z = -halfDepth + buffer;
-        if (nextPos.z > halfDepth - buffer) nextPos.z = halfDepth - buffer;
+        // Limit boundaries for finite worlds only
+        if (!this.world.isInfinite) {
+            const halfWidth = this.world.width / 2;
+            const halfDepth = this.world.depth / 2;
+            const buffer = 0.3;
+
+            if (nextPos.x < -halfWidth + buffer) nextPos.x = -halfWidth + buffer;
+            if (nextPos.x > halfWidth - buffer) nextPos.x = halfWidth - buffer;
+            if (nextPos.z < -halfDepth + buffer) nextPos.z = -halfDepth + buffer;
+            if (nextPos.z > halfDepth - buffer) nextPos.z = halfDepth - buffer;
+        }
 
         this.position.copy(nextPos);
         this.mesh.position.copy(this.position);
@@ -3422,8 +3424,10 @@ function stepFlyingBossAI(mob, dt, cfg) {
     } else {
         mob.wanderTimer -= dt;
         const limit = Math.min(mob.world.width, mob.world.depth) / 2 - 8;
-        if (Math.abs(mob.position.x) > limit || Math.abs(mob.position.z) > limit) {
-            mob.wanderAngle = Math.atan2(-mob.position.x, -mob.position.z);
+        const anchorX = (mob.world.isInfinite && mob.game?.player) ? mob.game.player.position.x : 0;
+        const anchorZ = (mob.world.isInfinite && mob.game?.player) ? mob.game.player.position.z : 0;
+        if (Math.abs(mob.position.x - anchorX) > limit || Math.abs(mob.position.z - anchorZ) > limit) {
+            mob.wanderAngle = Math.atan2(anchorX - mob.position.x, anchorZ - mob.position.z);
             mob.wanderTimer = 2.0;
         } else if (mob.wanderTimer <= 0) {
             mob.wanderTimer = 2.5 + Math.random() * 2.5;
@@ -6615,8 +6619,10 @@ export class Enderman extends Mob {
         for (let attempt = 0; attempt < 28; attempt++) {
             const ang = Math.random() * Math.PI * 2;
             const r = minR + Math.random() * Math.max(0.5, maxR - minR);
-            const tx = Math.max(-halfW, Math.min(halfW, Math.round(cx + Math.cos(ang) * r)));
-            const tz = Math.max(-halfD, Math.min(halfD, Math.round(cz + Math.sin(ang) * r)));
+            const rawX = Math.round(cx + Math.cos(ang) * r);
+            const rawZ = Math.round(cz + Math.sin(ang) * r);
+            const tx = this.world.isInfinite ? rawX : Math.max(-halfW, Math.min(halfW, rawX));
+            const tz = this.world.isInfinite ? rawZ : Math.max(-halfD, Math.min(halfD, rawZ));
 
             for (let y = (this.world.height || 24) - 4; y >= 1; y--) {
                 const floor = this.world.getBlockAt(tx, y, tz);
@@ -7092,8 +7098,10 @@ export class EnderDragon extends Mob {
         } else {
             this.wanderTimer -= dt;
             const limit = Math.min(this.world.width, this.world.depth) / 2 - 8;
-            if (Math.abs(this.position.x) > limit || Math.abs(this.position.z) > limit) {
-                this.wanderAngle = Math.atan2(-this.position.x, -this.position.z);
+            const anchorX = (this.world.isInfinite && this.game?.player) ? this.game.player.position.x : 0;
+            const anchorZ = (this.world.isInfinite && this.game?.player) ? this.game.player.position.z : 0;
+            if (Math.abs(this.position.x - anchorX) > limit || Math.abs(this.position.z - anchorZ) > limit) {
+                this.wanderAngle = Math.atan2(anchorX - this.position.x, anchorZ - this.position.z);
                 this.wanderTimer = 2.0;
             } else if (this.wanderTimer <= 0) {
                 this.wanderTimer = 2.5 + Math.random() * 2.5;

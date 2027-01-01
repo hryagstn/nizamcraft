@@ -221,6 +221,35 @@ export function isSolidBlock(type) {
     return !PASSABLE_BLOCKS.has(normalizeBlockType(type));
 }
 
+export function resolveSpawnEggTarget(getBlockAt, eyePos, lookDir, blockHit, { throwDistance = 3.5, worldHeight = 24 } = {}) {
+    if (blockHit?.position && blockHit?.normal) {
+        return {
+            x: Math.round(blockHit.position.x + blockHit.normal.x),
+            y: Math.round(blockHit.position.y + blockHit.normal.y),
+            z: Math.round(blockHit.position.z + blockHit.normal.z)
+        };
+    }
+    const dist = Math.max(1.5, throwDistance);
+    const dx = lookDir?.x || 0;
+    const dy = lookDir?.y || 0;
+    const dz = lookDir?.z || 0;
+    const tx = Math.round((eyePos?.x || 0) + dx * dist);
+    const tz = Math.round((eyePos?.z || 0) + dz * dist);
+    const startY = Math.min(worldHeight - 2, Math.max(1, Math.round((eyePos?.y || 7) + dy * dist) + 3));
+    if (typeof getBlockAt === 'function') {
+        for (let y = startY; y >= 1; y--) {
+            if (isSolidBlock(getBlockAt(tx, y, tz))) {
+                return { x: tx, y: y + 1, z: tz };
+            }
+        }
+    }
+    return {
+        x: tx,
+        y: Math.max(1, Math.min(worldHeight - 2, Math.round((eyePos?.y || 7) - 1))),
+        z: tz
+    };
+}
+
 export const SEA_BEACH_START_Z = 22;
 export const SEA_START_Z = 25;
 
